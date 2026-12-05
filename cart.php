@@ -24,14 +24,41 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 q("INSERT INTO cart_items(cart_id, product_id, variant_id, quantity) VALUES(?,?,?,?)", [$cid, $v['product_id'], $vid, min($qty, $v['stock'])]);
             }
             flash('Đã thêm vào giỏ hàng.');
+
+            // Bấm "Mua ngay": chỉ thanh toán đúng sản phẩm vừa thêm, rồi đi thẳng tới trang đặt hàng
+            if (!empty($_POST['buy'])) {
+                $itemId = (int)q("SELECT id FROM cart_items WHERE cart_id=? AND variant_id=?", [$cid, $vid])->fetchColumn();
+                $_SESSION['checkout_items'] = [$itemId];
+                redirect('checkout.php');
+            }
         } else {
             flash('Sản phẩm đã hết hàng.', 'danger');
         }
-        redirect('cart.php');
+
+        // Thêm vào giỏ xong thì ở lại trang sản phẩm đang xem (chỉ nhận đường dẫn nội bộ)
+        $back = trim($_POST['back'] ?? '');
+        $bad  = $back === '' || strpos($back, '//') === 0 || preg_match('/[\r\n]/', $back);
+        $x    = $bad ? false : parse_url($back);
+        redirect(($x !== false && !isset($x['scheme']) && !isset($x['host'])) ? $back : 'cart.php');
     }
 
     require_login();
     $cid = cart_id();
+
+    // Đặt hàng với các sản phẩm đã tích chọn trong giỏ
+    if ($action == 'checkout') {
+        $ids   = array_map('intval', (array)($_POST['selected'] ?? []));
+        $valid = [];
+        foreach (cart_items() as $it) {                       // chỉ nhận sản phẩm thật sự thuộc giỏ của người dùng
+            if (in_array((int)$it['cid'], $ids, true)) $valid[] = (int)$it['cid'];
+        }
+        if (!$valid) {
+            flash('Vui lòng tích chọn ít nhất một sản phẩm để đặt hàng.', 'warning');
+            redirect('cart.php');
+        }
+        $_SESSION['checkout_items'] = $valid;
+        redirect('checkout.php');
+    }
 
     if ($action == 'update') {
         foreach ($_POST['qty'] as $itemId => $qty) {
@@ -59,7 +86,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 require_login();
 $items = cart_items();
 $total = array_sum(array_column($items, 'sub'));
-$disc  = coupon_discount($total);
 
 include 'includes/header.php';
 ?>
@@ -73,9 +99,13 @@ include 'includes/header.php';
 <form method="post">
     <input type="hidden" name="action" value="update">
     <table class="table align-middle">
-        <tr><th>Sản phẩm</th><th>Màu/Size</th><th>Giá</th><th width="110">SL</th><th>Thành tiền</th><th></th></tr>
+        <tr><th width="40"><input type="checkbox" id="pickAll" class="form-check-input" title="Chọn tất cả" checked></th><th>Sản phẩm</th><th>Màu/Size</th><th>Giá</th><th width="110">SL</th><th>Thành tiền</th><th></th></tr>
         <?php foreach ($items as $i): ?>
         <tr>
+            <td>
+                <input type="checkbox" form="coForm" name="selected[]" value="<?= $i['cid'] ?>"
+                       class="form-check-input pick" data-sub="<?= (float)$i['sub'] ?>" checked>
+            </td>
             <td>
                 <img src="<?= img($i['image']) ?>" style="width:56px;height:56px;object-fit:contain;background:#fff" class="me-2 rounded">
                 <a href="<?= purl($i) ?>" class="text-decoration-none"><?= e($i['name']) ?></a>
@@ -107,12 +137,41 @@ include 'includes/header.php';
         </form>
     </div>
     <div class="col-md-4 ms-auto text-end">
-        Tạm tính: <?= money($total) ?><br>
-        Giảm giá: -<?= money($disc) ?><br>
-        <h4>Tổng: <?= money($total - $disc) ?></h4>
-        <a href="checkout.php" class="btn btn-danger">Đặt hàng</a>
+        <div class="text-muted small">Tổng giỏ hàng: <?= money($total) ?></div>
+        <div>Đã chọn: <b id="selCount">0</b> sản phẩm</div>
+        <h4>Tạm tính: <span id="selTotal">0</span></h4>
+        <?php if (!empty($_SESSION['coupon'])): ?>
+            <div class="small text-muted">Mã <b><?= e($_SESSION['coupon']) ?></b> sẽ được trừ ở bước đặt hàng.</div>
+        <?php endif; ?>
+        <button form="coForm" id="coBtn" class="btn btn-danger mt-2" disabled>Đặt hàng</button>
     </div>
 </div>
+
+<!-- Form gửi các sản phẩm đã tích (các checkbox nằm trong bảng liên kết bằng thuộc tính form="coForm") -->
+<form id="coForm" method="post">
+    <input type="hidden" name="action" value="checkout">
+</form>
+
+<script>
+const picks   = [...document.querySelectorAll('.pick')];
+const pickAll = document.getElementById('pickAll');
+
+function refreshTotals() {
+    let n = 0, t = 0;
+    picks.forEach(c => { if (c.checked) { n++; t += parseFloat(c.dataset.sub); } });
+    document.getElementById('selCount').textContent = n;
+    document.getElementById('selTotal').textContent = t.toLocaleString('vi-VN') + 'đ';
+    document.getElementById('coBtn').disabled = (n === 0);
+    pickAll.checked = (n === picks.length);
+}
+
+picks.forEach(c => c.addEventListener('change', refreshTotals));
+pickAll.addEventListener('change', () => {
+    picks.forEach(c => c.checked = pickAll.checked);
+    refreshTotals();
+});
+refreshTotals();
+</script>
 
 <?php endif; ?>
 

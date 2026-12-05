@@ -4,10 +4,32 @@ include '_h.php';
 $a = $_GET['a'] ?? 'list';
 $id = (int)($_GET['id'] ?? 0);
 
+/**
+ * Xóa toàn bộ ảnh của một màu. Nếu ảnh đại diện của sản phẩm nằm trong số đó
+ * thì đổi sang ảnh còn lại đầu tiên (hoặc để trống nếu không còn ảnh nào).
+ */
+function purge_color_images($pid, $color)
+{
+    q("DELETE FROM product_images WHERE product_id=? AND color=?", [$pid, $color]);
+    fix_main_image($pid);
+}
+
+/** Nếu ảnh đại diện không còn trong thư viện thì đổi sang ảnh còn lại đầu tiên (hoặc để trống). */
+function fix_main_image($pid)
+{
+    $cur = q("SELECT image FROM products WHERE id=?", [$pid])->fetchColumn();
+    if ($cur && !q("SELECT id FROM product_images WHERE product_id=? AND image=?", [$pid, $cur])->fetchColumn()) {
+        $first = q("SELECT image FROM product_images WHERE product_id=? ORDER BY id LIMIT 1", [$pid])->fetchColumn();
+        q("UPDATE products SET image=? WHERE id=?", [$first ?: '', $pid]);
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $f = $_POST['do'] ?? '';
 
+    // ================= LƯU SẢN PHẨM (thêm / sửa) =================
     if ($f == 'save') {
+        $isNew = !$id;   // true nếu đang thêm sản phẩm mới
         $img_url = trim($_POST['image_url'] ?? '');
         $img_file = upload($_FILES['image'] ?? []);
         $img = $img_file ?: $img_url;
@@ -85,16 +107,28 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             if ($first) q("UPDATE products SET image=? WHERE id=?", [$first, $id]);
         }
 
-        flash('Đã lưu sản phẩm.');
-        redirect("products.php?a=edit&id=$id");
+        flash($isNew ? 'Đã thêm sản phẩm mới.' : 'Đã lưu sản phẩm.');
+        redirect($isNew ? 'products.php' : "products.php?a=edit&id=$id");
     }
 
+    // ================= XÓA SẢN PHẨM (kèm biến thể + ảnh) =================
     if ($f == 'del') {
-        q("DELETE FROM products WHERE id=?", [(int)$_POST['pid']]);
-        flash('Đã xóa sản phẩm.');
+        $pid = (int)$_POST['pid'];
+        try {
+            $pdo->beginTransaction();
+            q("DELETE FROM variants WHERE product_id=?", [$pid]);        // màu / size / tồn kho
+            q("DELETE FROM product_images WHERE product_id=?", [$pid]);  // ảnh theo màu
+            q("DELETE FROM products WHERE id=?", [$pid]);                // sản phẩm
+            $pdo->commit();
+            flash('Đã xóa sản phẩm cùng toàn bộ biến thể và ảnh.');
+        } catch (PDOException $ex) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            flash('Không xóa được: sản phẩm đã có trong đơn hàng hoặc giỏ hàng. Hãy chuyển sang trạng thái Ẩn.', 'danger');
+        }
         redirect('products.php');
     }
 
+    // ================= THƯ VIỆN ẢNH =================
     if ($f == 'gallery' && $id) {
         $color = trim($_POST['img_color'] ?? '') ?: null;
         $url = trim($_POST['gallery_url'] ?? '');
@@ -121,10 +155,32 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         flash('Đã lưu màu cho ảnh.');
     }
 
+    // Xóa ảnh: nếu đó là ảnh cuối cùng của màu thì xóa luôn mọi biến thể (size/tồn kho) của màu đó
     if ($f == 'delimg') {
-        q("DELETE FROM product_images WHERE id=? AND product_id=?", [(int)$_POST['img_id'], $id]);
+        $imgId = (int)$_POST['img_id'];
+        $color = q("SELECT color FROM product_images WHERE id=? AND product_id=?", [$imgId, $id])->fetchColumn();
+        $msg = 'Đã xóa ảnh.';
+        try {
+            $pdo->beginTransaction();
+            q("DELETE FROM product_images WHERE id=? AND product_id=?", [$imgId, $id]);
+
+            $hasColor = ($color !== false && $color !== null && $color !== '');
+            if ($hasColor && !q("SELECT id FROM product_images WHERE product_id=? AND color=?", [$id, $color])->fetchColumn()) {
+                q("DELETE FROM variants WHERE product_id=? AND color=?", [$id, $color]);
+                $msg = 'Đã xóa ảnh và toàn bộ biến thể (size, tồn kho) của màu ' . $color . '.';
+            }
+
+            fix_main_image($id);
+            $pdo->commit();
+            sync_qty($id);
+            flash($msg);
+        } catch (PDOException $ex) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            flash('Không xóa được: biến thể của màu này đã có trong đơn hàng hoặc giỏ hàng. Hãy đặt tồn kho = 0.', 'danger');
+        }
     }
 
+    // ================= BIẾN THỂ (màu / size / tồn kho) =================
     if ($f == 'addvar') {
         q("INSERT INTO variants(product_id, color, size, stock) VALUES(?,?,?,?)",
           [$id, trim($_POST['color']), trim($_POST['size']), max(0, (int)$_POST['stock'])]);
@@ -138,13 +194,45 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
 
     if ($f == 'delvar') {
-        q("DELETE FROM variants WHERE id=? AND product_id=?", [(int)$_POST['vid'], $id]);
-        sync_qty($id);
+        $vid = (int)$_POST['vid'];
+        $color = q("SELECT color FROM variants WHERE id=? AND product_id=?", [$vid, $id])->fetchColumn();
+        try {
+            q("DELETE FROM variants WHERE id=? AND product_id=?", [$vid, $id]);
+
+            // Màu này không còn size nào -> xóa luôn ảnh của màu đó
+            if ($color !== false && !q("SELECT id FROM variants WHERE product_id=? AND color=?", [$id, $color])->fetchColumn()) {
+                purge_color_images($id, $color);
+            }
+
+            sync_qty($id);
+            flash('Đã xóa biến thể.');
+        } catch (PDOException $ex) {
+            flash('Không xóa được: biến thể đã có trong đơn hàng hoặc giỏ hàng. Hãy đặt tồn kho = 0.', 'danger');
+        }
+    }
+
+    // Xóa nguyên một màu: tất cả size + ảnh của màu đó
+    if ($f == 'delcolor') {
+        $color = trim($_POST['color'] ?? '');
+        try {
+            $pdo->beginTransaction();
+            q("DELETE FROM variants WHERE product_id=? AND color=?", [$id, $color]);
+            purge_color_images($id, $color);
+            $pdo->commit();
+            sync_qty($id);
+            flash('Đã xóa màu ' . $color . ' cùng toàn bộ size và ảnh của màu đó.');
+        } catch (PDOException $ex) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            flash('Không xóa được: màu này đã có trong đơn hàng hoặc giỏ hàng. Hãy đặt tồn kho = 0.', 'danger');
+        }
     }
 
     redirect("products.php?a=edit&id=$id");
 }
 
+// ====================================================================
+//  DANH SÁCH SẢN PHẨM
+// ====================================================================
 if ($a == 'list') {
     $kw = trim($_GET['q'] ?? '');
 
@@ -181,7 +269,7 @@ if ($a == 'list') {
             <td><?= $r['status'] ? '<span class="badge bg-success">Hiển thị</span>' : '<span class="badge bg-secondary">Ẩn</span>' ?></td>
             <td>
                 <a class="btn btn-sm btn-primary" href="?a=edit&id=<?= $r['id'] ?>">Sửa</a>
-                <form method="post" class="d-inline" onsubmit="return confirm('Xóa sản phẩm?')">
+                <form method="post" class="d-inline" onsubmit="return confirm('Xóa sản phẩm này cùng toàn bộ màu, size và ảnh?')">
                     <input type="hidden" name="do" value="del">
                     <input type="hidden" name="pid" value="<?= $r['id'] ?>">
                     <button class="btn btn-sm btn-danger">Xóa</button>
@@ -192,6 +280,9 @@ if ($a == 'list') {
 </table>
 
 <?php
+// ====================================================================
+//  THÊM / SỬA SẢN PHẨM
+// ====================================================================
 } else {
     $p = $id
         ? q("SELECT * FROM products WHERE id=?", [$id])->fetch()
@@ -258,7 +349,7 @@ if ($a == 'list') {
 
     <!-- ===== BƯỚC 1: MÀU SẮC (thêm màu trước, ảnh gắn thẳng vào màu) ===== -->
     <div class="col-12 mt-3">
-        <h5><?= $id ? 'Thêm màu mới' : 'Bước 1: Thêm màu sắc, ảnh, size và tồn kho' ?></h5>
+        <h5>Màu sắc, ảnh, size và tồn kho</h5>
 
         <?php if ($exColors): ?>
             <p class="small mb-2">Màu hiện có:
@@ -279,7 +370,7 @@ if ($a == 'list') {
     <div class="col-12 mt-3">
         <details <?= ($id && $p['image']) ? 'open' : '' ?>>
             <summary class="fw-semibold mb-2" style="cursor:pointer">
-                Bước 2 (không bắt buộc): chọn ảnh đại diện riêng
+                Ảnh đại diện riêng (không bắt buộc)
             </summary>
 
             <div class="row g-2 mt-1">
@@ -402,7 +493,7 @@ document.querySelector('form.row').addEventListener('submit', e => {
     const named = [...document.querySelectorAll('.color-block')].filter(b => b.querySelector('.color-name').value.trim());
     if (IS_NEW && named.length === 0) {
         e.preventDefault();
-        alert('Hãy thêm ít nhất 1 màu cho sản phẩm (Bước 1).');
+        alert('Hãy thêm ít nhất 1 màu cho sản phẩm.');
         return;
     }
     const noSize = named.find(b => !b.querySelector('.color-sizes').value.trim());
@@ -465,7 +556,8 @@ if ($id):
             <select name="img_color" class="form-select form-select-sm mb-1"><?= $opts($i['color'] ?? '') ?></select>
 
             <button name="do" value="setcolor" class="btn btn-sm btn-primary">Lưu màu</button>
-            <button name="do" value="delimg" class="btn btn-sm btn-danger">Xóa</button>
+            <button name="do" value="delimg" class="btn btn-sm btn-danger"
+                    onclick="return confirm('Xóa ảnh này? Nếu đây là ảnh cuối của màu thì toàn bộ size và tồn kho của màu đó cũng bị xóa.')">Xóa</button>
         </form>
     <?php endforeach; ?>
 </div>
@@ -475,31 +567,36 @@ if ($id):
 <table class="table w-75">
     <tr><th>Màu</th><th>Size</th><th>Tồn kho</th><th></th></tr>
 
-    <?php foreach ($vars as $v): ?>
+    <?php foreach ($vars as $v): $fid = 'vf' . $v['id']; ?>
         <tr>
-            <form method="post">
-                <input type="hidden" name="vid" value="<?= $v['id'] ?>">
-                <td><input name="color" class="form-control" value="<?= e($v['color']) ?>"></td>
-                <td><input name="size" class="form-control" value="<?= e($v['size']) ?>"></td>
-                <td><input type="number" name="stock" class="form-control" value="<?= $v['stock'] ?>" min="0"></td>
-                <td>
-                    <button name="do" value="updvar" class="btn btn-sm btn-primary">Lưu</button>
-                    <button name="do" value="delvar" class="btn btn-sm btn-danger" onclick="return confirm('Xóa biến thể này?')">Xóa</button>
-                </td>
-            </form>
+            <td><input form="<?= $fid ?>" name="color" class="form-control" value="<?= e($v['color']) ?>"></td>
+            <td><input form="<?= $fid ?>" name="size" class="form-control" value="<?= e($v['size']) ?>"></td>
+            <td><input form="<?= $fid ?>" type="number" name="stock" class="form-control" value="<?= $v['stock'] ?>" min="0"></td>
+            <td>
+                <input type="hidden" form="<?= $fid ?>" name="vid" value="<?= $v['id'] ?>">
+                <button form="<?= $fid ?>" name="do" value="updvar" class="btn btn-sm btn-primary">Lưu</button>
+                <button form="<?= $fid ?>" name="do" value="delvar" class="btn btn-sm btn-danger"
+                        onclick="return confirm('Xóa biến thể này?')">Xóa</button>
+            </td>
         </tr>
     <?php endforeach; ?>
 
     <tr>
-        <form method="post">
-            <input type="hidden" name="do" value="addvar">
-            <td><input name="color" class="form-control" placeholder="Màu" required></td>
-            <td><input name="size" class="form-control" placeholder="Size" required></td>
-            <td><input type="number" name="stock" class="form-control" value="0" min="0"></td>
-            <td><button class="btn btn-sm btn-success">+ Thêm</button></td>
-        </form>
+        <td><input form="vfadd" name="color" class="form-control" placeholder="Màu" required></td>
+        <td><input form="vfadd" name="size" class="form-control" placeholder="Size" required></td>
+        <td><input form="vfadd" type="number" name="stock" class="form-control" value="0" min="0"></td>
+        <td>
+            <input type="hidden" form="vfadd" name="do" value="addvar">
+            <button form="vfadd" class="btn btn-sm btn-success">+ Thêm</button>
+        </td>
     </tr>
 </table>
+
+<?php /* Các form rỗng nằm ngoài bảng; ô nhập/nút trong bảng liên kết bằng thuộc tính form="..." */ ?>
+<?php foreach ($vars as $v): ?>
+    <form id="vf<?= $v['id'] ?>" method="post"></form>
+<?php endforeach; ?>
+<form id="vfadd" method="post"></form>
 
 <?php
 endif;

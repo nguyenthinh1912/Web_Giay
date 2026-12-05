@@ -105,6 +105,7 @@ include 'includes/header.php';
             <?php if ($vars): ?>
             <form method="post" action="cart.php">
                 <input type="hidden" name="action" value="add">
+                <input type="hidden" name="back" value="<?= e(purl($p)) ?>">
                 <input type="hidden" name="variant_id" id="vid">
 
                 <div class="mb-2 fw-semibold">Màu sắc</div>
@@ -117,9 +118,12 @@ include 'includes/header.php';
                 <div class="mb-2 mt-2 fw-semibold">Kích cỡ</div>
                 <div id="sizes" class="text-muted small">Chọn màu để xem size</div>
 
-                <div class="d-flex gap-3 mt-3 align-items-center">
+                <div class="d-flex gap-2 mt-3 align-items-center">
                     <input type="number" name="qty" value="1" min="1" class="form-control" style="width:90px">
-                    <button id="addbtn" class="btn btn-brand flex-grow-1" disabled>🛒 Thêm vào giỏ hàng</button>
+                    <!-- Thêm vào giỏ: ở lại trang giỏ hàng -->
+                    <button id="addbtn" class="btn btn-outline-dark flex-grow-1" disabled>🛒 Thêm vào giỏ</button>
+                    <!-- Mua ngay: thêm vào giỏ rồi chuyển thẳng tới trang đặt hàng (cart.php xử lý tham số buy) -->
+                    <button id="buybtn" name="buy" value="1" class="btn btn-brand flex-grow-1" disabled>⚡ Mua ngay</button>
                 </div>
             </form>
 
@@ -127,11 +131,17 @@ include 'includes/header.php';
             const data = <?= json_encode($byColor, JSON_UNESCAPED_UNICODE) ?>;
             const imgs = <?= json_encode($colorImg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
 
+            // Bật/tắt cả hai nút cùng lúc (chỉ cho bấm khi đã chọn màu + size)
+            function setBuyButtons(enabled) {
+                document.getElementById('addbtn').disabled = !enabled;
+                document.getElementById('buybtn').disabled = !enabled;
+            }
+
             document.querySelectorAll('#colors .opt').forEach(b => b.onclick = () => {
                 document.querySelectorAll('#colors .opt').forEach(x => x.classList.remove('active'));
                 b.classList.add('active');
                 document.getElementById('vid').value = '';
-                document.getElementById('addbtn').disabled = true;
+                setBuyButtons(false);
 
                 // Đổi ảnh theo màu
                 const im = imgs[b.dataset.c];
@@ -152,7 +162,7 @@ include 'includes/header.php';
                         box.querySelectorAll('.opt').forEach(x => x.classList.remove('active'));
                         s.classList.add('active');
                         document.getElementById('vid').value = v.id;
-                        document.getElementById('addbtn').disabled = false;
+                        setBuyButtons(true);
                     };
                     box.appendChild(s);
                 });

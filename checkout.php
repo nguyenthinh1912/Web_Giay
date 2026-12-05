@@ -3,14 +3,21 @@ require 'config.php';
 require_login();
 $title = 'Đặt hàng';
 
+// Chỉ lấy các sản phẩm khách đã tích chọn trong giỏ (cart.php lưu vào session)
 $items = cart_items();
+$sel   = $_SESSION['checkout_items'] ?? [];
+if (!$sel) {
+    flash('Vui lòng chọn sản phẩm trong giỏ hàng để đặt hàng.', 'warning');
+    redirect('cart.php');
+}
+$items = array_values(array_filter($items, fn($i) => in_array((int)$i['cid'], $sel, true)));
 if (!$items) redirect('cart.php');
 
 $total = array_sum(array_column($items, 'sub'));
 $disc  = coupon_discount($total);
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $pm = array_key_exists($_POST['payment_method'], PAY) ? $_POST['payment_method'] : 'cod';
+    $pm = array_key_exists($_POST['payment_method'] ?? '', PAY) ? $_POST['payment_method'] : 'cod';
 
     $pdo->beginTransaction();
     try {
@@ -32,9 +39,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             sync_qty($i['pid']);
         }
 
-        q("DELETE FROM cart_items WHERE cart_id=?", [cart_id()]);
+        // Chỉ xóa các sản phẩm đã mua khỏi giỏ, những sản phẩm không tích vẫn còn nguyên
+        foreach ($items as $i) {
+            q("DELETE FROM cart_items WHERE id=? AND cart_id=?", [$i['cid'], cart_id()]);
+        }
         $pdo->commit();
-        unset($_SESSION['coupon']);
+        unset($_SESSION['coupon'], $_SESSION['checkout_items']);
 
         redirect($pm == 'cod' ? "orders.php?id=$oid" : "pay.php?id=$oid");
 
@@ -66,6 +76,7 @@ include 'includes/header.php';
             <?php endforeach; ?>
 
             <button class="btn btn-danger mt-3">Xác nhận đặt hàng</button>
+            <a href="cart.php" class="btn btn-outline-dark mt-3">← Quay lại giỏ hàng</a>
         </form>
     </div>
 
