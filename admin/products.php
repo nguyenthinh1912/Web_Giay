@@ -416,7 +416,7 @@ function addColor() {
     d.className = 'border rounded p-3 mb-3 bg-white color-block';
     d.innerHTML = `
     <div class="d-flex justify-content-between align-items-center mb-2">
-        <b>Màu ${n}${n === 1 ? ' (màu chính - lấy ảnh đại diện)' : ''}</b>
+        <b>Màu ${n}${n === 1 ? '' : ''}</b>
         <button type="button" class="btn btn-sm btn-outline-danger remove-color">Xóa màu</button>
     </div>
     <div class="row g-2">
@@ -436,7 +436,7 @@ function addColor() {
             <label class="form-label small mb-0">Size (cách nhau bằng dấu phẩy)</label>
             <input name="colors[${i}][sizes]" class="form-control color-sizes" placeholder="39,40,41">
             <label class="form-label small mb-0 mt-2">Tồn kho mỗi size</label>
-            <input type="number" min="0" name="colors[${i}][stock]" class="form-control" value="10">
+            <input type="number" min="0" name="colors[${i}][stock]" class="form-control" value="0">
         </div>
     </div>`;
     document.getElementById('colorBlocks').appendChild(d);
