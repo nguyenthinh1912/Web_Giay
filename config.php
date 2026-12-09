@@ -39,6 +39,67 @@ function q($sql, $p = []) {
     return $s;
 }
 
+function ensure_schema_columns(): void
+{
+    if (!empty($_SESSION['web_giay_schema_checked'])) {
+        return;
+    }
+
+    global $pdo;
+    if (!($pdo instanceof PDO)) {
+        return;
+    }
+
+    try {
+        $hasTable = static function (string $table) use ($pdo): bool {
+            $st = $pdo->prepare(
+                "SELECT COUNT(*) FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?"
+            );
+            $st->execute([$table]);
+            return (int)$st->fetchColumn() > 0;
+        };
+
+        $hasCol = static function (string $table, string $col) use ($pdo): bool {
+            $st = $pdo->prepare(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?"
+            );
+            $st->execute([$table, $col]);
+            return (int)$st->fetchColumn() > 0;
+        };
+
+        if ($hasTable('orders')) {
+            foreach ([
+                'cancel_reason' => 'VARCHAR(255) NULL DEFAULT NULL',
+                'cancelled_by'  => 'VARCHAR(32) NULL DEFAULT NULL',
+                'cancelled_at'  => 'DATETIME NULL DEFAULT NULL',
+            ] as $col => $def) {
+                if (!$hasCol('orders', $col)) {
+                    $pdo->exec("ALTER TABLE `orders` ADD COLUMN `{$col}` {$def}");
+                }
+            }
+        }
+
+        if ($hasTable('order_returns')) {
+            foreach ([
+                'note'       => 'VARCHAR(255) NULL DEFAULT NULL',
+                'admin_note' => 'VARCHAR(255) NULL DEFAULT NULL',
+            ] as $col => $def) {
+                if (!$hasCol('order_returns', $col)) {
+                    $pdo->exec("ALTER TABLE `order_returns` ADD COLUMN `{$col}` {$def}");
+                }
+            }
+        }
+
+        $_SESSION['web_giay_schema_checked'] = 1;
+    } catch (Throwable $e) {
+        error_log('ensure_schema_columns: ' . $e->getMessage());
+    }
+}
+
+ensure_schema_columns();
+
 function flash($m = null, $t = 'success') {
     if ($m !== null) { $_SESSION['flash'] = [$m, $t]; return; }
     if (isset($_SESSION['flash'])) {
@@ -46,11 +107,19 @@ function flash($m = null, $t = 'success') {
         unset($_SESSION['flash']);
         return "<div class='alert alert-$t'>" . e($m) . "</div>";
     }
+    return '';
 }
 
 function badge($s) {
-    $c = ['pending' => 'warning', 'confirmed' => 'info', 'shipping' => 'primary', 'delivered' => 'success', 'cancelled' => 'danger'][$s];
-    return "<span class='badge bg-$c'>" . STATUS[$s] . "</span>";
+    $c = [
+        'pending'   => 'warning',
+        'confirmed' => 'info',
+        'shipping'  => 'primary',
+        'delivered' => 'success',
+        'cancelled' => 'danger',
+    ][$s] ?? 'secondary';
+    $label = STATUS[$s] ?? (string)$s;
+    return "<span class='badge bg-$c'>" . e($label) . "</span>";
 }
 
 

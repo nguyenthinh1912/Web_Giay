@@ -2,12 +2,11 @@
 require 'config.php';
 require_login();
 $title = 'Đơn hàng';
-$uid   = user()['id'];
+$uid   = (int)user()['id'];
 
 /* ====================================================================
-   1. HỦY ĐƠN (chỉ hủy được khi đơn đang chờ xác nhận)
+   CẤU HÌNH HỦY ĐƠN & HOÀN / ĐỔI HÀNG
    ==================================================================== */
-// Các lý do khách có thể chọn khi hủy đơn
 const CANCEL_REASONS = [
     'Tôi muốn đổi sản phẩm / màu / size',
     'Tôi đổi ý, không muốn mua nữa',
@@ -17,65 +16,232 @@ const CANCEL_REASONS = [
     'Lý do khác',
 ];
 
+const RETURN_TYPES = [
+    'return'   => 'Hoàn trả hàng / Hoàn tiền',
+    'exchange' => 'Đổi hàng (đổi size / màu / sản phẩm)',
+];
+
+const RETURN_REASONS = [
+    'Sản phẩm bị lỗi / hư hỏng',
+    'Giao sai sản phẩm / màu / size',
+    'Size không vừa / màu không giống mô tả',
+    'Không ưng sản phẩm khi nhận hàng',
+    'Lý do khác',
+];
+
+const RETURN_STATUS_TEXT = [
+    'requested' => 'Chờ cửa hàng duyệt',
+    'approved'  => 'Đã duyệt',
+    'rejected'  => 'Từ chối',
+    'completed' => 'Hoàn tất',
+];
+
+const RETURN_STATUS_BADGE = [
+    'requested' => 'bg-warning text-dark',
+    'approved'  => 'bg-info text-dark',
+    'rejected'  => 'bg-danger',
+    'completed' => 'bg-success',
+];
+
+/** Đảm bảo bảng order_returns tồn tại trước khi thao tác. */
+function ensure_order_returns_ready(): void
+{
+    if (function_exists('ensure_schema_columns')) {
+        ensure_schema_columns();
+    }
+
+    $exists = (int)q(
+        "SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_returns'"
+    )->fetchColumn();
+
+    if ($exists === 0) {
+        q(
+            "CREATE TABLE IF NOT EXISTS `order_returns` (
+                `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `order_id` INT UNSIGNED NOT NULL,
+                `user_id` INT UNSIGNED NOT NULL,
+                `type` VARCHAR(20) NOT NULL DEFAULT 'return',
+                `reason` VARCHAR(255) NOT NULL,
+                `note` VARCHAR(255) NULL DEFAULT NULL,
+                `admin_note` VARCHAR(255) NULL DEFAULT NULL,
+                `status` VARCHAR(20) NOT NULL DEFAULT 'requested',
+                `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                KEY `idx_order_returns_order_id` (`order_id`),
+                KEY `idx_order_returns_user_id` (`user_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+    }
+}
+
 /** Đọc lý do hủy từ form. Trả về chuỗi rỗng nếu chưa chọn / chưa nhập. */
 function read_cancel_reason(array $allowed): string
 {
-    $reason = trim($_POST['reason'] ?? '');
-    if (!in_array($reason, $allowed, true)) return '';
+    $reason = trim((string)($_POST['reason'] ?? ''));
+    if ($reason === '' || !in_array($reason, $allowed, true)) {
+        return '';
+    }
 
-    if ($reason == 'Lý do khác') {
-        $other = trim($_POST['reason_other'] ?? '');
-        if ($other === '') return '';
+    if ($reason === 'Lý do khác') {
+        $other = trim((string)($_POST['reason_other'] ?? ''));
+        if ($other === '') {
+            return '';
+        }
         $reason = 'Lý do khác: ' . $other;
     }
-    return mb_substr($reason, 0, 255);
+
+    return mb_substr($reason, 0, 255, 'UTF-8');
 }
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && ($_POST['action'] ?? '') == 'cancel') {
-    $oid    = (int)$_POST['id'];
-    $reason = read_cancel_reason(CANCEL_REASONS);
-
-    if ($reason == '') {
-        flash('Vui lòng chọn hoặc nhập lý do hủy đơn.', 'danger');
-    } else {
-        // Điều kiện status='pending' đảm bảo chỉ hủy được đơn chưa xác nhận
-        $done = q("UPDATE orders
-                   SET status='cancelled', cancel_reason=?, cancelled_by='customer', cancelled_at=NOW()
-                   WHERE id=? AND user_id=? AND status='pending'",
-                  [$reason, $oid, $uid])->rowCount();
-
-        if ($done) {
-            restore_stock($oid);
-            flash('Đã hủy đơn hàng.');
-        } else {
-            flash('Chỉ hủy được đơn chưa xác nhận.', 'danger');
-        }
+/** Đọc lý do hoàn/đổi hàng từ form. Trả về chuỗi rỗng nếu chưa chọn / chưa nhập. */
+function read_return_reason(array $allowed): string
+{
+    $reason = trim((string)($_POST['return_reason'] ?? ''));
+    if ($reason === '' || !in_array($reason, $allowed, true)) {
+        return '';
     }
-    redirect("orders.php?id=$oid");
+
+    if ($reason === 'Lý do khác') {
+        $other = trim((string)($_POST['return_reason_other'] ?? ''));
+        if ($other === '') {
+            return '';
+        }
+        $reason = 'Lý do khác: ' . $other;
+    }
+
+    return mb_substr($reason, 0, 255, 'UTF-8');
+}
+
+/* ====================================================================
+   1. XỬ LÝ FORM (HỦY ĐƠN Ở pending/confirmed & HOÀN TRẢ Ở delivered)
+   ==================================================================== */
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    $action = (string)($_POST['action'] ?? '');
+    $oid    = (int)($_POST['id'] ?? 0);
+
+    if ($oid <= 0) {
+        flash('Đơn hàng không hợp lệ.', 'danger');
+        redirect('orders.php');
+    }
+
+    // 1A. Hủy đơn: cho phép khi đơn đang 'pending' hoặc 'confirmed'
+    if ($action === 'cancel') {
+        $reason = read_cancel_reason(CANCEL_REASONS);
+
+        if ($reason === '') {
+            flash('Vui lòng chọn hoặc nhập lý do hủy đơn.', 'danger');
+        } else {
+            if (function_exists('ensure_schema_columns')) {
+                ensure_schema_columns();
+            }
+
+            $done = q(
+                "UPDATE orders
+                 SET status='cancelled', cancel_reason=?, cancelled_by='customer', cancelled_at=NOW()
+                 WHERE id=? AND user_id=? AND status IN ('pending', 'confirmed')",
+                [$reason, $oid, $uid]
+            )->rowCount();
+
+            if ($done) {
+                if (function_exists('restore_stock')) {
+                    restore_stock($oid);
+                }
+                flash('Đã hủy đơn hàng.');
+            } else {
+                flash('Chỉ có thể hủy đơn ở trạng thái Chờ xác nhận hoặc Đã xác nhận.', 'danger');
+            }
+        }
+
+        redirect("orders.php?id=$oid");
+    }
+
+    // 1B. Hoàn trả đơn hàng: chỉ cho phép khi đơn đã 'delivered'
+    if ($action === 'return_request') {
+        $retType = (string)($_POST['return_type'] ?? 'return');
+        if (!isset(RETURN_TYPES[$retType])) {
+            $retType = 'return';
+        }
+        $retReason = read_return_reason(RETURN_REASONS);
+        $retNote   = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 255, 'UTF-8');
+
+        $targetOrder = q("SELECT id, status FROM orders WHERE id=? AND user_id=?", [$oid, $uid])->fetch();
+        if (!$targetOrder || ($targetOrder['status'] ?? '') !== 'delivered') {
+            flash('Chỉ có thể gửi yêu cầu hoàn trả cho đơn hàng đã giao.', 'danger');
+            redirect("orders.php?id=$oid");
+        }
+
+        if ($retReason === '') {
+            flash('Vui lòng chọn hoặc nhập lý do hoàn trả.', 'danger');
+            redirect("orders.php?id=$oid");
+        }
+
+        ensure_order_returns_ready();
+
+        $existingOpen = q(
+            "SELECT id FROM order_returns
+             WHERE order_id=? AND status IN ('requested', 'approved')
+             ORDER BY id DESC LIMIT 1",
+            [$oid]
+        )->fetch();
+
+        if ($existingOpen) {
+            flash('Đơn hàng này đang có yêu cầu hoàn trả đang được xử lý.', 'warning');
+            redirect("orders.php?id=$oid");
+        }
+
+        q(
+            "INSERT INTO order_returns (order_id, user_id, type, reason, note, status, created_at)
+             VALUES (?, ?, ?, ?, ?, 'requested', NOW())",
+            [$oid, $uid, $retType, $retReason, $retNote !== '' ? $retNote : null]
+        );
+
+        flash('Đã gửi yêu cầu hoàn trả đơn hàng. Cửa hàng sẽ sớm phản hồi.');
+        redirect("orders.php?id=$oid");
+    }
 }
 
 /* ====================================================================
    2. LẤY DỮ LIỆU (làm trước khi xuất HTML để redirect luôn hoạt động)
    ==================================================================== */
-$orderId = (int)($_GET['id'] ?? 0);
-$order   = null;
+$orderId   = (int)($_GET['id'] ?? 0);
+$order     = null;
+$items     = [];
+$orders    = [];
+$returnReq = null;
+$steps     = [
+    'pending'   => '🕒',
+    'confirmed' => '📋',
+    'shipping'  => '🚚',
+    'delivered' => '✅',
+];
+$stepKeys  = array_keys($steps);
+$current   = -1;
 
-if ($orderId) {
+if ($orderId > 0) {
     $order = q("SELECT * FROM orders WHERE id=? AND user_id=?", [$orderId, $uid])->fetch();
-    if (!$order) redirect('orders.php');
+    if (!$order) {
+        redirect('orders.php');
+    }
 
-    $items = q("SELECT * FROM order_items WHERE order_id=?", [$order['id']])->fetchAll();
+    $items   = q("SELECT * FROM order_items WHERE order_id=?", [(int)$order['id']])->fetchAll();
+    $current = array_search((string)($order['status'] ?? ''), $stepKeys, true);
+    if ($current === false) {
+        $current = -1;
+    }
 
-    // Các bước của đơn hàng, theo thứ tự -> biểu tượng hiển thị
-    $steps = [
-        'pending'   => '🕒',
-        'confirmed' => '📋',
-        'shipping'  => '🚚',
-        'delivered' => '✅',
-    ];
-    $stepKeys = array_keys($steps);
-    $current  = array_search($order['status'], $stepKeys);   // vị trí bước hiện tại
-    if ($current === false) $current = -1;
+    if ((string)($order['status'] ?? '') === 'delivered') {
+        $hasReturnTable = (int)q(
+            "SELECT COUNT(*) FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_returns'"
+        )->fetchColumn();
+        if ($hasReturnTable > 0) {
+            $returnReq = q(
+                "SELECT * FROM order_returns WHERE order_id=? ORDER BY id DESC LIMIT 1",
+                [(int)$order['id']]
+            )->fetch();
+        }
+    }
 } else {
     $orders = q("SELECT * FROM orders WHERE user_id=? ORDER BY id DESC", [$uid])->fetchAll();
 }
@@ -118,48 +284,63 @@ include 'includes/header.php';
 </style>
 
 <?php if ($order): ?>
+<?php
+    $orderStatus = (string)($order['status'] ?? '');
+    $totalVal    = (float)($order['total'] ?? 0);
+    $discVal     = (float)($order['discount'] ?? 0);
+    $paid        = (($order['payment_status'] ?? '') === 'paid');
+    $payMethod   = (string)($order['payment_method'] ?? '');
+    $canCancel   = in_array($orderStatus, ['pending', 'confirmed'], true);
+?>
 <!-- ====================================================================
      CHI TIẾT ĐƠN HÀNG
      ==================================================================== -->
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <h3 class="m-0">Đơn #<?= $order['id'] ?> <?= badge($order['status']) ?></h3>
-    <span class="text-muted">Đặt lúc <?= date('d/m/Y H:i', strtotime($order['created_at'])) ?></span>
+    <h3 class="m-0">Đơn #<?= (int)$order['id'] ?> <?= badge($orderStatus) ?></h3>
+    <span class="text-muted">Đặt lúc <?= !empty($order['created_at']) ? date('d/m/Y H:i', strtotime((string)$order['created_at'])) : '' ?></span>
 </div>
 
-<?php if ($order['status'] == 'cancelled'): ?>
+<?php if ($orderStatus === 'cancelled'): ?>
     <?php
         $by = ['customer' => ' bởi bạn', 'admin' => ' bởi cửa hàng'][$order['cancelled_by'] ?? ''] ?? '';
     ?>
     <div class="alert alert-danger my-4">
-        <div class="fw-bold">Đơn hàng đã bị hủy<?= $by ?></div>
-        <div>Lý do: <?= !empty($order['cancel_reason']) ? e($order['cancel_reason']) : 'Không có thông tin' ?></div>
+        <div class="fw-bold">Đơn hàng đã bị hủy<?= e($by) ?></div>
+        <div>Lý do: <?= !empty($order['cancel_reason']) ? e((string)$order['cancel_reason']) : 'Không có thông tin' ?></div>
         <?php if (!empty($order['cancelled_at'])): ?>
-            <small class="text-muted">Thời gian hủy: <?= date('d/m/Y H:i', strtotime($order['cancelled_at'])) ?></small>
+            <small class="text-muted">Thời gian hủy: <?= date('d/m/Y H:i', strtotime((string)$order['cancelled_at'])) ?></small>
         <?php endif; ?>
     </div>
 <?php else: ?>
     <div class="trk">
         <?php foreach ($stepKeys as $k => $s):
-            $class = $k < $current ? 'done' : ($k == $current ? 'current' : ''); ?>
+            $class = $k < $current ? 'done' : ($k === $current ? 'current' : ''); ?>
             <div class="trk-step <?= $class ?>">
-                <?= $k < $current ? '✔' : $steps[$s] ?> <?= STATUS[$s] ?>
-                <?php if ($k == $current): ?><small>Trạng thái hiện tại</small><?php endif; ?>
+                <?= $k < $current ? '✔' : ($steps[$s] ?? '') ?> <?= e(STATUS[$s] ?? $s) ?>
+                <?php if ($k === $current): ?><small>Trạng thái hiện tại</small><?php endif; ?>
             </div>
         <?php endforeach; ?>
     </div>
 <?php endif; ?>
 
-<?php $paid = ($order['payment_status'] == 'paid'); ?>
+<?php if ($orderStatus === 'shipping'): ?>
+    <!-- Trạng thái Đang giao -->
+    <div class="alert alert-info mb-4">
+        <div class="fw-semibold">🚚 Đơn hàng đang trên đường giao</div>
+        <div>Đơn hàng đang trên đường giao, liên hệ với cửa hàng để được hỗ trợ.</div>
+    </div>
+<?php endif; ?>
+
 <div class="row g-3 mb-4">
     <div class="col-md-6">
         <div class="card shadow-sm h-100 info-card">
             <div class="card-body">
                 <h5 class="card-title">📍 Thông tin giao hàng</h5>
                 <dl class="mb-0">
-                    <dt>Người nhận</dt><dd><?= e($order['receiver_name']) ?></dd>
-                    <dt>Số điện thoại</dt><dd><?= e($order['phone']) ?></dd>
-                    <dt>Địa chỉ</dt><dd class="mb-0"><?= e($order['address']) ?></dd>
+                    <dt>Người nhận</dt><dd><?= e((string)($order['receiver_name'] ?? '')) ?></dd>
+                    <dt>Số điện thoại</dt><dd><?= e((string)($order['phone'] ?? '')) ?></dd>
+                    <dt>Địa chỉ</dt><dd class="mb-0"><?= e((string)($order['address'] ?? '')) ?></dd>
                 </dl>
             </div>
         </div>
@@ -169,7 +350,7 @@ include 'includes/header.php';
             <div class="card-body">
                 <h5 class="card-title">💳 Thanh toán</h5>
                 <dl class="mb-0">
-                    <dt>Phương thức</dt><dd><?= PAY[$order['payment_method']] ?? e($order['payment_method']) ?></dd>
+                    <dt>Phương thức</dt><dd><?= e(PAY[$payMethod] ?? $payMethod) ?></dd>
                     <dt>Trạng thái</dt>
                     <dd class="mb-0">
                         <span class="badge <?= $paid ? 'bg-success' : 'bg-warning text-dark' ?>">
@@ -197,28 +378,28 @@ include 'includes/header.php';
             <tbody>
                 <?php foreach ($items as $i): ?>
                     <tr>
-                        <td><?= e($i['product_name']) ?></td>
-                        <td><?= e($i['color']) ?> / <?= e($i['size']) ?></td>
-                        <td class="text-end"><?= money($i['price']) ?></td>
-                        <td class="text-center"><?= $i['quantity'] ?></td>
-                        <td class="text-end"><?= money($i['subtotal']) ?></td>
+                        <td><?= e((string)($i['product_name'] ?? '')) ?></td>
+                        <td><?= e((string)($i['color'] ?? '')) ?> / <?= e((string)($i['size'] ?? '')) ?></td>
+                        <td class="text-end"><?= money((float)($i['price'] ?? 0)) ?></td>
+                        <td class="text-center"><?= (int)($i['quantity'] ?? 0) ?></td>
+                        <td class="text-end"><?= money((float)($i['subtotal'] ?? 0)) ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
             <tfoot>
                 <tr>
                     <td colspan="4" class="text-end text-muted">Tạm tính</td>
-                    <td class="text-end"><?= money($order['total'] + $order['discount']) ?></td>
+                    <td class="text-end"><?= money($totalVal + $discVal) ?></td>
                 </tr>
                 <tr>
                     <td colspan="4" class="text-end text-muted">
-                        Giảm giá<?= !empty($order['coupon_code']) ? ' (' . e($order['coupon_code']) . ')' : '' ?>
+                        Giảm giá<?= !empty($order['coupon_code']) ? ' (' . e((string)$order['coupon_code']) . ')' : '' ?>
                     </td>
-                    <td class="text-end">-<?= money($order['discount']) ?></td>
+                    <td class="text-end text-danger">-<?= money($discVal) ?></td>
                 </tr>
                 <tr>
                     <td colspan="4" class="text-end fw-bold">Tổng cộng</td>
-                    <td class="text-end fw-bold fs-5 text-danger"><?= money($order['total']) ?></td>
+                    <td class="text-end fw-bold fs-5 text-danger"><?= money($totalVal) ?></td>
                 </tr>
             </tfoot>
         </table>
@@ -228,24 +409,29 @@ include 'includes/header.php';
 <div class="d-flex flex-wrap gap-2">
     <a href="orders.php" class="btn btn-outline-dark">← Lịch sử đơn hàng</a>
 
-    <?php if (!$paid && $order['payment_method'] != 'cod' && $order['status'] != 'cancelled'): ?>
-        <a class="btn btn-success" href="pay.php?id=<?= $order['id'] ?>">Thanh toán ngay</a>
+    <?php if (!$paid && $payMethod !== 'cod' && $orderStatus !== 'cancelled'): ?>
+        <a class="btn btn-success" href="pay.php?id=<?= (int)$order['id'] ?>">Thanh toán ngay</a>
     <?php endif; ?>
 
-    <?php if ($order['status'] == 'pending'): ?>
+    <?php if ($canCancel): ?>
         <a href="#cancelBox" class="btn btn-outline-danger"
-           onclick="document.getElementById('cancelBox').open = true">Hủy đơn</a>
+           onclick="var b = document.getElementById('cancelBox'); if (b) b.open = true;">Hủy đơn</a>
+    <?php endif; ?>
+
+    <?php if ($orderStatus === 'delivered'): ?>
+        <a href="#returnBox" class="btn btn-outline-primary"
+           onclick="var r = document.getElementById('returnBox'); if (r) r.open = true;">Hoàn trả đơn hàng</a>
     <?php endif; ?>
 </div>
 
-<?php if ($order['status'] == 'pending'): ?>
-    <!-- Khung chọn lý do hủy (bấm "Hủy đơn" để mở) -->
+<?php if ($canCancel): ?>
+    <!-- Khung chọn lý do hủy (áp dụng cho Chờ xác nhận & Đã xác nhận) -->
     <details class="card border-danger shadow-sm mt-4" id="cancelBox">
         <summary class="card-header text-danger fw-semibold" style="cursor:pointer">Hủy đơn hàng</summary>
         <div class="card-body">
             <form method="post" onsubmit="return confirm('Xác nhận hủy đơn hàng này?')">
                 <input type="hidden" name="action" value="cancel">
-                <input type="hidden" name="id" value="<?= $order['id'] ?>">
+                <input type="hidden" name="id" value="<?= (int)$order['id'] ?>">
 
                 <label class="form-label fw-semibold">Vui lòng cho biết lý do hủy đơn</label>
                 <select name="reason" id="cancelReason" class="form-select mb-2" required>
@@ -264,14 +450,98 @@ include 'includes/header.php';
     </details>
 
     <script>
-        // Chọn "Lý do khác" thì hiện ô nhập, bắt buộc nhập
-        document.getElementById('cancelReason').addEventListener('change', function () {
+        (function () {
+            const sel = document.getElementById('cancelReason');
             const other = document.getElementById('cancelOther');
-            const show  = this.value === 'Lý do khác';
-            other.style.display = show ? 'block' : 'none';
-            other.required = show;
-        });
+            if (!sel || !other) return;
+            sel.addEventListener('change', function () {
+                const show = this.value === 'Lý do khác';
+                other.style.display = show ? 'block' : 'none';
+                other.required = show;
+            });
+        })();
     </script>
+<?php endif; ?>
+
+<?php if ($orderStatus === 'delivered'): ?>
+    <!-- Khung hoàn trả đơn hàng (khi đơn đã giao) -->
+    <?php
+        $retStatus       = (string)($returnReq['status'] ?? '');
+        $hasActiveReturn = $returnReq && in_array($retStatus, ['requested', 'approved'], true);
+    ?>
+    <details class="card border-primary shadow-sm mt-4" id="returnBox" <?= $returnReq ? 'open' : '' ?>>
+        <summary class="card-header text-primary fw-semibold d-flex justify-content-between align-items-center" style="cursor:pointer">
+            <span>🔁 Hoàn trả / Đổi hàng</span>
+            <?php if ($returnReq): ?>
+                <span class="badge <?= RETURN_STATUS_BADGE[$retStatus] ?? 'bg-secondary' ?>">
+                    <?= e(RETURN_STATUS_TEXT[$retStatus] ?? $retStatus) ?>
+                </span>
+            <?php endif; ?>
+        </summary>
+        <div class="card-body">
+            <?php if ($returnReq): ?>
+                <div class="mb-3 p-3 bg-light rounded">
+                    <div><strong>Hình thức:</strong> <?= e(RETURN_TYPES[(string)($returnReq['type'] ?? 'return')] ?? (string)($returnReq['type'] ?? '')) ?></div>
+                    <div class="mt-1"><strong>Lý do hoàn trả:</strong> <?= e((string)($returnReq['reason'] ?? '')) ?></div>
+                    <?php if (!empty($returnReq['note'])): ?>
+                        <div class="mt-1"><strong>Ghi chú:</strong> <?= e((string)$returnReq['note']) ?></div>
+                    <?php endif; ?>
+                    <?php if (!empty($returnReq['admin_note'])): ?>
+                        <div class="mt-1"><strong>Phản hồi từ cửa hàng:</strong> <?= e((string)$returnReq['admin_note']) ?></div>
+                    <?php endif; ?>
+                    <?php if (!empty($returnReq['created_at'])): ?>
+                        <small class="text-muted d-block mt-1">
+                            Gửi lúc <?= date('d/m/Y H:i', strtotime((string)$returnReq['created_at'])) ?>
+                        </small>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!$hasActiveReturn): ?>
+                <form method="post" onsubmit="return confirm('Xác nhận gửi yêu cầu hoàn trả đơn hàng này?')">
+                    <input type="hidden" name="action" value="return_request">
+                    <input type="hidden" name="id" value="<?= (int)$order['id'] ?>">
+
+                    <label class="form-label fw-semibold">Hình thức xử lý</label>
+                    <select name="return_type" class="form-select mb-3">
+                        <?php foreach (RETURN_TYPES as $tKey => $tLabel): ?>
+                            <option value="<?= e($tKey) ?>"><?= e($tLabel) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <label class="form-label fw-semibold">Lý do hoàn trả</label>
+                    <select name="return_reason" id="returnReason" class="form-select mb-2" required>
+                        <option value="">-- Chọn lý do hoàn trả --</option>
+                        <?php foreach (RETURN_REASONS as $rr): ?>
+                            <option value="<?= e($rr) ?>"><?= e($rr) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <textarea name="return_reason_other" id="returnReasonOther" class="form-control mb-3" rows="2" maxlength="200"
+                              placeholder="Nhập lý do hoàn trả chi tiết" style="display:none"></textarea>
+
+                    <label class="form-label fw-semibold">Ghi chú thêm (tùy chọn)</label>
+                    <input type="text" name="note" class="form-control mb-3" maxlength="255"
+                           placeholder="Ví dụ: Đổi sang size 42 hoặc mô tả tình trạng sản phẩm">
+
+                    <button class="btn btn-primary">Gửi yêu cầu hoàn trả</button>
+                </form>
+
+                <script>
+                    (function () {
+                        const rSel = document.getElementById('returnReason');
+                        const rOther = document.getElementById('returnReasonOther');
+                        if (!rSel || !rOther) return;
+                        rSel.addEventListener('change', function () {
+                            const show = this.value === 'Lý do khác';
+                            rOther.style.display = show ? 'block' : 'none';
+                            rOther.required = show;
+                        });
+                    })();
+                </script>
+            <?php endif; ?>
+        </div>
+    </details>
 <?php endif; ?>
 
 <?php else: ?>
@@ -298,19 +568,19 @@ include 'includes/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($orders as $r): $isPaid = ($r['payment_status'] == 'paid'); ?>
+                    <?php foreach ($orders as $r): $isPaid = (($r['payment_status'] ?? '') === 'paid'); ?>
                         <tr>
-                            <td class="fw-semibold">#<?= $r['id'] ?></td>
-                            <td><?= date('d/m/Y H:i', strtotime($r['created_at'])) ?></td>
-                            <td class="text-end"><?= money($r['total']) ?></td>
+                            <td class="fw-semibold">#<?= (int)$r['id'] ?></td>
+                            <td><?= !empty($r['created_at']) ? date('d/m/Y H:i', strtotime((string)$r['created_at'])) : '' ?></td>
+                            <td class="text-end"><?= money((float)($r['total'] ?? 0)) ?></td>
                             <td>
                                 <span class="badge <?= $isPaid ? 'bg-success' : 'bg-warning text-dark' ?>">
                                     <?= $isPaid ? 'Đã thanh toán' : 'Chưa thanh toán' ?>
                                 </span>
                             </td>
-                            <td><?= badge($r['status']) ?></td>
+                            <td><?= badge((string)($r['status'] ?? '')) ?></td>
                             <td class="text-end">
-                                <a class="btn btn-sm btn-outline-dark" href="?id=<?= $r['id'] ?>">Chi tiết</a>
+                                <a class="btn btn-sm btn-outline-dark" href="?id=<?= (int)$r['id'] ?>">Chi tiết</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>
