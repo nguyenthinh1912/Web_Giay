@@ -415,17 +415,16 @@ include 'includes/header.php';
 
     <?php if ($canCancel): ?>
         <a href="#cancelBox" class="btn btn-outline-danger"
-           onclick="var b = document.getElementById('cancelBox'); if (b) b.open = true;">Hủy đơn</a>
+           onclick="document.getElementById('cancelBox').open = true;">Hủy đơn</a>
     <?php endif; ?>
 
     <?php if ($orderStatus === 'delivered'): ?>
         <a href="#returnBox" class="btn btn-outline-primary"
-           onclick="var r = document.getElementById('returnBox'); if (r) r.open = true;">Hoàn trả đơn hàng</a>
+           onclick="document.getElementById('returnBox').open = true;">Hoàn trả đơn hàng</a>
     <?php endif; ?>
 </div>
 
 <?php if ($canCancel): ?>
-    <!-- Khung chọn lý do hủy (áp dụng cho Chờ xác nhận & Đã xác nhận) -->
     <details class="card border-danger shadow-sm mt-4" id="cancelBox">
         <summary class="card-header text-danger fw-semibold" style="cursor:pointer">Hủy đơn hàng</summary>
         <div class="card-body">
@@ -447,17 +446,23 @@ include 'includes/header.php';
                 <button class="btn btn-danger">Xác nhận hủy đơn</button>
             </form>
         </div>
-    </details>
+    </div>
 
     <script>
         (function () {
             const sel = document.getElementById('cancelReason');
             const other = document.getElementById('cancelOther');
+
             if (!sel || !other) return;
+
             sel.addEventListener('change', function () {
                 const show = this.value === 'Lý do khác';
                 other.style.display = show ? 'block' : 'none';
                 other.required = show;
+
+                if (!show) {
+                    other.value = '';
+                }
             });
         })();
     </script>
