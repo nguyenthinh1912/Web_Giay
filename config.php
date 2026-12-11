@@ -23,6 +23,18 @@ const PAY = [
     'online' => 'Thanh toán online (ví/thẻ)',
 ];
 
+// Phí giao hàng: sửa giá / thời gian tại đây. free_from = 0 nghĩa là không miễn phí
+const SHIP = [
+    'standard' => ['name' => 'Giao hàng thường', 'time' => '3-5 ngày',       'fee' => 30000, 'free_from' => 1000000],
+    'express'  => ['name' => 'Giao hỏa tốc',     'time' => 'trong 24 giờ', 'fee' => 50000, 'free_from' => 0],
+];
+
+function ship_fee(string $method, int $subtotal): int
+{
+    $s = SHIP[$method] ?? SHIP['standard'];
+    return ($s['free_from'] && $subtotal >= $s['free_from']) ? 0 : $s['fee'];
+}
+
 // Giá đang bán trong SQL: ưu đãi (sale_price) nếu có, ngược lại giá gốc (price)
 const EFF = 'COALESCE(NULLIF(p.sale_price, 0), p.price)';
 
@@ -41,7 +53,7 @@ function q($sql, $p = []) {
 
 function ensure_schema_columns(): void
 {
-    if (!empty($_SESSION['web_giay_schema_checked'])) {
+    if (!empty($_SESSION['web_giay_schema_v2'])) {
         return;
     }
 
@@ -71,6 +83,8 @@ function ensure_schema_columns(): void
 
         if ($hasTable('orders')) {
             foreach ([
+                'shipping_method' => "VARCHAR(20) NOT NULL DEFAULT 'standard'",
+                'shipping_fee'    => 'INT NOT NULL DEFAULT 0',
                 'cancel_reason' => 'VARCHAR(255) NULL DEFAULT NULL',
                 'cancelled_by'  => 'VARCHAR(32) NULL DEFAULT NULL',
                 'cancelled_at'  => 'DATETIME NULL DEFAULT NULL',
@@ -92,7 +106,7 @@ function ensure_schema_columns(): void
             }
         }
 
-        $_SESSION['web_giay_schema_checked'] = 1;
+        $_SESSION['web_giay_schema_v2'] = 1;
     } catch (Throwable $e) {
         error_log('ensure_schema_columns: ' . $e->getMessage());
     }

@@ -43,6 +43,13 @@ const RETURN_STATUS_BADGE = [
     'completed' => 'bg-success',
 ];
 
+const RETURN_STATUS_PILL_CLASS = [
+    'requested' => 'return-status-pill is-requested',
+    'approved'  => 'return-status-pill is-approved',
+    'rejected'  => 'badge bg-danger',
+    'completed' => 'badge bg-success',
+];
+
 /** Đảm bảo bảng order_returns tồn tại trước khi thao tác. */
 function ensure_order_returns_ready(): void
 {
@@ -114,7 +121,7 @@ function read_return_reason(array $allowed): string
 }
 
 /* ====================================================================
-   1. XỬ LÝ FORM (HỦY ĐƠN Ở pending/confirmed & HOÀN TRẢ Ở delivered)
+1. XỬ LÝ FORM (HỦY ĐƠN Ở pending/confirmed & HOÀN TRẢ Ở delivered)
    ==================================================================== */
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = (string)($_POST['action'] ?? '');
@@ -202,21 +209,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 
 /* ====================================================================
-   2. LẤY DỮ LIỆU (làm trước khi xuất HTML để redirect luôn hoạt động)
+2. LẤY DỮ LIỆU (làm trước khi xuất HTML để redirect luôn hoạt động)
    ==================================================================== */
-$orderId   = (int)($_GET['id'] ?? 0);
-$order     = null;
-$items     = [];
-$orders    = [];
-$returnReq = null;
-$steps     = [
+$orderId       = (int)($_GET['id'] ?? 0);
+$order         = null;
+$items         = [];
+$orders        = [];
+$returnReq     = null;
+$returnedItems = [];
+$steps         = [
     'pending'   => '🕒',
     'confirmed' => '📋',
     'shipping'  => '🚚',
     'delivered' => '✅',
 ];
-$stepKeys  = array_keys($steps);
-$current   = -1;
+$stepKeys      = array_keys($steps);
+$current       = -1;
 
 if ($orderId > 0) {
     $order = q("SELECT * FROM orders WHERE id=? AND user_id=?", [$orderId, $uid])->fetch();
@@ -240,6 +248,11 @@ if ($orderId > 0) {
                 "SELECT * FROM order_returns WHERE order_id=? ORDER BY id DESC LIMIT 1",
                 [(int)$order['id']]
             )->fetch();
+
+            // Chỉ lấy sản phẩm bị hoàn trả khi yêu cầu thuộc loại 'return'
+            if ($returnReq && (string)($returnReq['type'] ?? '') === 'return') {
+                $returnedItems = $items;
+            }
         }
     }
 } else {
@@ -251,7 +264,7 @@ include 'includes/header.php';
 
 <style>
     /* ----- Thanh trạng thái dạng mũi tên ----- */
-    .trk { display: flex; margin: 20px 0 28px; }
+    .trk { display: flex; margin: 0; }
     .trk-step {
         flex: 1; margin-left: -14px; padding: 14px 28px 14px 36px;
         text-align: center; font-weight: 600; font-size: .95rem;
@@ -281,22 +294,146 @@ include 'includes/header.php';
     /* ----- Thẻ thông tin ----- */
     .info-card dt { font-weight: 500; color: #6c757d; }
     .info-card dd { margin-bottom: .5rem; }
+
+    /* ----- Ô Trả hàng/Hoàn tiền ----- */
+    .refund-side-box {
+        border: 1px solid #cfe2ff;
+        background: #f8fbff;
+        border-radius: 12px;
+        padding: 12px 14px;
+    }
+
+    /* ----- Nhãn trạng thái Chờ cửa hàng duyệt & Đã duyệt to rõ ----- */
+    .return-status-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: .95rem;
+        font-weight: 800;
+        line-height: 1.2;
+        letter-spacing: .2px;
+    }
+    .return-status-pill.is-requested {
+        background: #fef08a;
+        color: #713f12;
+        border: 1.5px solid #eab308;
+        box-shadow: 0 2px 8px rgba(234, 179, 8, .22);
+    }
+    .return-status-pill.is-approved {
+        background: #bae6fd;
+        color: #0c4a6e;
+        border: 1.5px solid #0284c7;
+        box-shadow: 0 2px 8px rgba(2, 132, 199, .22);
+    }
+
+    /* ----- Thanh thao tác cân xứng 2 bên ----- */
+    .order-action-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+    .order-action-btn {
+        min-height: 42px;
+        padding: 9px 20px;
+        font-weight: 600;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all .2s ease;
+    }
+
+    /* Nút Hoàn trả / Đổi hàng màu xanh pastel nhạt nhẹ, không icon */
+    .btn-return-pastel {
+        background-color: #e6f4f1;
+        color: #134e4a;
+        border: 1.5px solid #9dd6ca;
+    }
+    .btn-return-pastel:hover,
+    .btn-return-pastel:focus,
+    .btn-return-pastel[aria-expanded="true"] {
+        background-color: #d2ece6;
+        color: #0f3d3a;
+        border-color: #7cc4b6;
+        box-shadow: 0 4px 12px rgba(19, 78, 74, .1);
+    }
+
+    /* ----- Bảng form Hoàn trả / Đổi hàng với hiệu ứng cuộn xuống mượt ----- */
+    .return-panel-collapse {
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        margin-top: 0;
+        transition:
+            grid-template-rows .38s cubic-bezier(.22, 1, .36, 1),
+            opacity .28s ease,
+            margin-top .38s cubic-bezier(.22, 1, .36, 1);
+    }
+    .return-panel-collapse.is-open {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        margin-top: 16px;
+    }
+    .return-panel-inner {
+        overflow: hidden;
+        transform: translateY(-8px);
+        transition: transform .38s cubic-bezier(.22, 1, .36, 1);
+    }
+    .return-panel-collapse.is-open .return-panel-inner {
+        transform: translateY(0);
+    }
+    .return-panel-card {
+        border: 1.5px solid #b7e4da;
+        border-radius: 14px;
+        background: linear-gradient(180deg, #f4fbf9 0%, #ffffff 100%);
+        box-shadow: 0 8px 24px rgba(19, 78, 74, .06);
+        overflow: hidden;
+    }
+    .return-panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 13px 18px;
+        background: #e6f4f1;
+        border-bottom: 1px solid #c7ebe3;
+        font-weight: 700;
+        font-size: 1.05rem;
+        color: #134e4a;
+    }
+    .return-panel-body {
+        padding: 18px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .order-action-btn,
+        .return-panel-collapse,
+        .return-panel-inner {
+            transition: none !important;
+        }
+    }
 </style>
 
 <?php if ($order): ?>
 <?php
-    $orderStatus = (string)($order['status'] ?? '');
-    $totalVal    = (float)($order['total'] ?? 0);
-    $discVal     = (float)($order['discount'] ?? 0);
-    $paid        = (($order['payment_status'] ?? '') === 'paid');
-    $payMethod   = (string)($order['payment_method'] ?? '');
-    $canCancel   = in_array($orderStatus, ['pending', 'confirmed'], true);
+    $orderStatus      = (string)($order['status'] ?? '');
+    $totalVal         = (float)($order['total'] ?? 0);
+    $discVal          = (float)($order['discount'] ?? 0);
+    $paid             = (($order['payment_status'] ?? '') === 'paid');
+    $payMethod        = (string)($order['payment_method'] ?? '');
+    $canCancel        = in_array($orderStatus, ['pending', 'confirmed'], true);
+    $hasReturnedItems = !empty($returnedItems);
 ?>
 <!-- ====================================================================
      CHI TIẾT ĐƠN HÀNG
      ==================================================================== -->
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h3 class="m-0">Đơn #<?= (int)$order['id'] ?> <?= badge($orderStatus) ?></h3>
     <span class="text-muted">Đặt lúc <?= !empty($order['created_at']) ? date('d/m/Y H:i', strtotime((string)$order['created_at'])) : '' ?></span>
 </div>
@@ -313,14 +450,43 @@ include 'includes/header.php';
         <?php endif; ?>
     </div>
 <?php else: ?>
-    <div class="trk">
-        <?php foreach ($stepKeys as $k => $s):
-            $class = $k < $current ? 'done' : ($k === $current ? 'current' : ''); ?>
-            <div class="trk-step <?= $class ?>">
-                <?= $k < $current ? '✔' : ($steps[$s] ?? '') ?> <?= e(STATUS[$s] ?? $s) ?>
-                <?php if ($k === $current): ?><small>Trạng thái hiện tại</small><?php endif; ?>
+    <div class="row g-3 align-items-center mb-4">
+        <div class="<?= $hasReturnedItems ? 'col-lg-8' : 'col-12' ?>">
+            <div class="trk">
+                <?php foreach ($stepKeys as $k => $s):
+                    $class = $k < $current ? 'done' : ($k === $current ? 'current' : ''); ?>
+                    <div class="trk-step <?= $class ?>">
+                        <?= $k < $current ? '✔' : ($steps[$s] ?? '') ?> <?= e(STATUS[$s] ?? $s) ?>
+                        <?php if ($k === $current): ?><small>Trạng thái hiện tại</small><?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
             </div>
-        <?php endforeach; ?>
+        </div>
+
+        <?php if ($hasReturnedItems): ?>
+            <div class="col-lg-4">
+                <div class="refund-side-box shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                        <span class="fw-bold text-primary">Trả hàng/Hoàn tiền</span>
+                        <?php $rSt = (string)($returnReq['status'] ?? 'requested'); ?>
+                        <span class="<?= RETURN_STATUS_PILL_CLASS[$rSt] ?? (RETURN_STATUS_BADGE[$rSt] ?? 'badge bg-secondary') ?>">
+                            <?= e(RETURN_STATUS_TEXT[$rSt] ?? $rSt) ?>
+                        </span>
+                    </div>
+                    <ul class="list-unstyled mb-0 small">
+                        <?php foreach ($returnedItems as $ri): ?>
+                            <li class="py-1 border-top">
+                                <div class="fw-semibold"><?= e((string)($ri['product_name'] ?? '')) ?></div>
+                                <div class="text-muted">
+                                    <?= e((string)($ri['color'] ?? '')) ?> / <?= e((string)($ri['size'] ?? '')) ?>
+                                    · SL hoàn: <strong><?= (int)($ri['quantity'] ?? 0) ?></strong>
+                                </div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 
@@ -389,7 +555,13 @@ include 'includes/header.php';
             <tfoot>
                 <tr>
                     <td colspan="4" class="text-end text-muted">Tạm tính</td>
-                    <td class="text-end"><?= money($totalVal + $discVal) ?></td>
+                    <td class="text-end"><?= money($totalVal + $discVal - (int)($order['shipping_fee'] ?? 0)) ?></td>
+                </tr>
+                <tr>
+                    <td colspan="4" class="text-end text-muted">
+                        <?= e(SHIP[$order['shipping_method'] ?? 'standard']['name'] ?? 'Phí giao hàng') ?>
+                    </td>
+                    <td class="text-end"><?= money((int)($order['shipping_fee'] ?? 0)) ?></td>
                 </tr>
                 <tr>
                     <td colspan="4" class="text-end text-muted">
@@ -406,28 +578,32 @@ include 'includes/header.php';
     </div>
 </div>
 
-<div class="d-flex flex-wrap gap-2">
-    <a href="orders.php" class="btn btn-outline-dark">← Lịch sử đơn hàng</a>
+<div class="order-action-bar">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="orders.php" class="btn btn-outline-dark order-action-btn">← Lịch sử đơn hàng</a>
 
-    <?php if (!$paid && $payMethod !== 'cod' && $orderStatus !== 'cancelled'): ?>
-        <a class="btn btn-success" href="pay.php?id=<?= (int)$order['id'] ?>">Thanh toán ngay</a>
-    <?php endif; ?>
+        <?php if (!$paid && $payMethod !== 'cod' && $orderStatus !== 'cancelled'): ?>
+            <a class="btn btn-success order-action-btn" href="pay.php?id=<?= (int)$order['id'] ?>">Thanh toán ngay</a>
+        <?php endif; ?>
 
-    <?php if ($canCancel): ?>
-        <a href="#cancelBox" class="btn btn-outline-danger"
-           onclick="var b = document.getElementById('cancelBox'); if (b) b.open = true;">Hủy đơn</a>
-    <?php endif; ?>
+        <?php if ($canCancel): ?>
+            <button type="button" class="btn btn-outline-danger order-action-btn" id="btnToggleCancel">Hủy đơn</button>
+        <?php endif; ?>
+    </div>
 
     <?php if ($orderStatus === 'delivered'): ?>
-        <a href="#returnBox" class="btn btn-outline-primary"
-           onclick="var r = document.getElementById('returnBox'); if (r) r.open = true;">Hoàn trả đơn hàng</a>
+        <div>
+            <button type="button" class="btn btn-return-pastel order-action-btn" id="btnToggleReturnPanel" aria-expanded="false" aria-controls="returnPanel">
+                Hoàn trả / Đổi hàng
+            </button>
+        </div>
     <?php endif; ?>
 </div>
 
 <?php if ($canCancel): ?>
     <!-- Khung chọn lý do hủy (áp dụng cho Chờ xác nhận & Đã xác nhận) -->
-    <details class="card border-danger shadow-sm mt-4" id="cancelBox">
-        <summary class="card-header text-danger fw-semibold" style="cursor:pointer">Hủy đơn hàng</summary>
+    <div class="card border-danger shadow-sm mt-3" id="cancelBox" style="display:none;">
+        <div class="card-header text-danger fw-semibold">Hủy đơn hàng</div>
         <div class="card-body">
             <form method="post" onsubmit="return confirm('Xác nhận hủy đơn hàng này?')">
                 <input type="hidden" name="action" value="cancel">
@@ -447,101 +623,149 @@ include 'includes/header.php';
                 <button class="btn btn-danger">Xác nhận hủy đơn</button>
             </form>
         </div>
-    </details>
+    </div>
 
     <script>
         (function () {
+            const btn = document.getElementById('btnToggleCancel');
+            const box = document.getElementById('cancelBox');
             const sel = document.getElementById('cancelReason');
             const other = document.getElementById('cancelOther');
-            if (!sel || !other) return;
-            sel.addEventListener('change', function () {
-                const show = this.value === 'Lý do khác';
-                other.style.display = show ? 'block' : 'none';
-                other.required = show;
-            });
+            if (btn && box) {
+                btn.addEventListener('click', function () {
+                    const isHidden = box.style.display === 'none';
+                    box.style.display = isHidden ? 'block' : 'none';
+                    if (isHidden) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+            }
+            if (sel && other) {
+                sel.addEventListener('change', function () {
+                    const show = this.value === 'Lý do khác';
+                    other.style.display = show ? 'block' : 'none';
+                    other.required = show;
+                });
+            }
         })();
     </script>
 <?php endif; ?>
 
 <?php if ($orderStatus === 'delivered'): ?>
-    <!-- Khung hoàn trả đơn hàng (khi đơn đã giao) -->
+    <!-- Bảng Hoàn trả / Đổi hàng mở ra mượt mà khi bấm nút bên phải -->
     <?php
         $retStatus       = (string)($returnReq['status'] ?? '');
         $hasActiveReturn = $returnReq && in_array($retStatus, ['requested', 'approved'], true);
     ?>
-    <details class="card border-primary shadow-sm mt-4" id="returnBox" <?= $returnReq ? 'open' : '' ?>>
-        <summary class="card-header text-primary fw-semibold d-flex justify-content-between align-items-center" style="cursor:pointer">
-            <span>🔁 Hoàn trả / Đổi hàng</span>
-            <?php if ($returnReq): ?>
-                <span class="badge <?= RETURN_STATUS_BADGE[$retStatus] ?? 'bg-secondary' ?>">
-                    <?= e(RETURN_STATUS_TEXT[$retStatus] ?? $retStatus) ?>
-                </span>
-            <?php endif; ?>
-        </summary>
-        <div class="card-body">
-            <?php if ($returnReq): ?>
-                <div class="mb-3 p-3 bg-light rounded">
-                    <div><strong>Hình thức:</strong> <?= e(RETURN_TYPES[(string)($returnReq['type'] ?? 'return')] ?? (string)($returnReq['type'] ?? '')) ?></div>
-                    <div class="mt-1"><strong>Lý do hoàn trả:</strong> <?= e((string)($returnReq['reason'] ?? '')) ?></div>
-                    <?php if (!empty($returnReq['note'])): ?>
-                        <div class="mt-1"><strong>Ghi chú:</strong> <?= e((string)$returnReq['note']) ?></div>
-                    <?php endif; ?>
-                    <?php if (!empty($returnReq['admin_note'])): ?>
-                        <div class="mt-1"><strong>Phản hồi từ cửa hàng:</strong> <?= e((string)$returnReq['admin_note']) ?></div>
-                    <?php endif; ?>
-                    <?php if (!empty($returnReq['created_at'])): ?>
-                        <small class="text-muted d-block mt-1">
-                            Gửi lúc <?= date('d/m/Y H:i', strtotime((string)$returnReq['created_at'])) ?>
-                        </small>
+    <div class="return-panel-collapse" id="returnPanel" data-has-return="<?= $returnReq ? '1' : '0' ?>">
+        <div class="return-panel-inner">
+            <div class="return-panel-card">
+                <div class="return-panel-header">
+                    <span>Hoàn trả / Đổi hàng</span>
+                    <?php if ($returnReq): ?>
+                        <span class="<?= RETURN_STATUS_PILL_CLASS[$retStatus] ?? (RETURN_STATUS_BADGE[$retStatus] ?? 'badge bg-secondary') ?>">
+                            <?= e(RETURN_STATUS_TEXT[$retStatus] ?? $retStatus) ?>
+                        </span>
                     <?php endif; ?>
                 </div>
-            <?php endif; ?>
 
-            <?php if (!$hasActiveReturn): ?>
-                <form method="post" onsubmit="return confirm('Xác nhận gửi yêu cầu hoàn trả đơn hàng này?')">
-                    <input type="hidden" name="action" value="return_request">
-                    <input type="hidden" name="id" value="<?= (int)$order['id'] ?>">
+                <div class="return-panel-body">
+                    <?php if ($returnReq): ?>
+                        <div class="mb-3 p-3 bg-white rounded border">
+                            <div><strong>Hình thức xử lý:</strong> <?= e(RETURN_TYPES[(string)($returnReq['type'] ?? 'return')] ?? (string)($returnReq['type'] ?? '')) ?></div>
+                            <div class="mt-1"><strong>Lý do hoàn trả:</strong> <?= e((string)($returnReq['reason'] ?? '')) ?></div>
+                            <?php if (!empty($returnReq['note'])): ?>
+                                <div class="mt-1"><strong>Ghi chú thêm:</strong> <?= e((string)$returnReq['note']) ?></div>
+                            <?php endif; ?>
+                            <?php if (!empty($returnReq['admin_note'])): ?>
+                                <div class="mt-1"><strong>Phản hồi từ cửa hàng:</strong> <?= e((string)$returnReq['admin_note']) ?></div>
+                            <?php endif; ?>
+                            <?php if (!empty($returnReq['created_at'])): ?>
+                                <small class="text-muted d-block mt-1">
+                                    Gửi lúc <?= date('d/m/Y H:i', strtotime((string)$returnReq['created_at'])) ?>
+                                </small>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
 
-                    <label class="form-label fw-semibold">Hình thức xử lý</label>
-                    <select name="return_type" class="form-select mb-3">
-                        <?php foreach (RETURN_TYPES as $tKey => $tLabel): ?>
-                            <option value="<?= e($tKey) ?>"><?= e($tLabel) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <?php if (!$hasActiveReturn): ?>
+                        <form method="post" onsubmit="return confirm('Xác nhận gửi yêu cầu hoàn trả đơn hàng này?')">
+                            <input type="hidden" name="action" value="return_request">
+                            <input type="hidden" name="id" value="<?= (int)$order['id'] ?>">
 
-                    <label class="form-label fw-semibold">Lý do hoàn trả</label>
-                    <select name="return_reason" id="returnReason" class="form-select mb-2" required>
-                        <option value="">-- Chọn lý do hoàn trả --</option>
-                        <?php foreach (RETURN_REASONS as $rr): ?>
-                            <option value="<?= e($rr) ?>"><?= e($rr) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Hình thức xử lý</label>
+                                <select name="return_type" class="form-select">
+                                    <?php foreach (RETURN_TYPES as $tKey => $tLabel): ?>
+                                        <option value="<?= e($tKey) ?>"><?= e($tLabel) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
 
-                    <textarea name="return_reason_other" id="returnReasonOther" class="form-control mb-3" rows="2" maxlength="200"
-                              placeholder="Nhập lý do hoàn trả chi tiết" style="display:none"></textarea>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Lý do hoàn trả</label>
+                                <select name="return_reason" id="returnReason" class="form-select" required>
+                                    <option value="">-- Chọn lý do hoàn trả --</option>
+                                    <?php foreach (RETURN_REASONS as $rr): ?>
+                                        <option value="<?= e($rr) ?>"><?= e($rr) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
 
-                    <label class="form-label fw-semibold">Ghi chú thêm (tùy chọn)</label>
-                    <input type="text" name="note" class="form-control mb-3" maxlength="255"
-                           placeholder="Ví dụ: Đổi sang size 42 hoặc mô tả tình trạng sản phẩm">
+                                <textarea name="return_reason_other" id="returnReasonOther" class="form-control mt-2" rows="2" maxlength="200"
+                                          placeholder="Nhập lý do hoàn trả chi tiết" style="display:none"></textarea>
+                            </div>
 
-                    <button class="btn btn-primary">Gửi yêu cầu hoàn trả</button>
-                </form>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Ghi chú thêm</label>
+                                <input type="text" name="note" class="form-control" maxlength="255"
+                                       placeholder="Ví dụ: Đổi sang size 42 hoặc mô tả tình trạng sản phẩm">
+                            </div>
 
-                <script>
-                    (function () {
-                        const rSel = document.getElementById('returnReason');
-                        const rOther = document.getElementById('returnReasonOther');
-                        if (!rSel || !rOther) return;
-                        rSel.addEventListener('change', function () {
-                            const show = this.value === 'Lý do khác';
-                            rOther.style.display = show ? 'block' : 'none';
-                            rOther.required = show;
-                        });
-                    })();
-                </script>
-            <?php endif; ?>
+                            <button class="btn btn-return-pastel fw-semibold px-4">Gửi yêu cầu hoàn trả</button>
+                        </form>
+
+                        <script>
+                            (function () {
+                                const rSel = document.getElementById('returnReason');
+                                const rOther = document.getElementById('returnReasonOther');
+                                if (!rSel || !rOther) return;
+                                rSel.addEventListener('change', function () {
+                                    const show = this.value === 'Lý do khác';
+                                    rOther.style.display = show ? 'block' : 'none';
+                                    rOther.required = show;
+                                });
+                            })();
+                        </script>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
-    </details>
+    </div>
+
+    <script>
+        (function () {
+            const btn   = document.getElementById('btnToggleReturnPanel');
+            const panel = document.getElementById('returnPanel');
+            if (!btn || !panel) return;
+
+            function setOpen(open, scrollIntoView) {
+                panel.classList.toggle('is-open', open);
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (open && scrollIntoView) {
+                    setTimeout(function () {
+                        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 120);
+                }
+            }
+
+            btn.addEventListener('click', function () {
+                const nextState = !panel.classList.contains('is-open');
+                setOpen(nextState, nextState);
+            });
+
+            if (window.location.hash === '#returnBox' || window.location.hash === '#returnPanel' || panel.dataset.hasReturn === '1') {
+                setOpen(true, false);
+            }
+        })();
+    </script>
 <?php endif; ?>
 
 <?php else: ?>
