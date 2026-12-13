@@ -1,0 +1,11 @@
+Model Information:
+* title:	Vans Old skool, Navy
+* source:	https://sketchfab.com/3d-models/vans-old-skool-navy-56fe2cca128e4ab39d3a6412788671a5
+* author:	Lassi Kaukonen (https://sketchfab.com/thesidekick)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Vans Old skool, Navy" (https://sketchfab.com/3d-models/vans-old-skool-navy-56fe2cca128e4ab39d3a6412788671a5) by Lassi Kaukonen (https://sketchfab.com/thesidekick) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
