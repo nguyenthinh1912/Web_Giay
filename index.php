@@ -2323,6 +2323,321 @@ include 'includes/header.php';
     }
 </style>
 
+<style>
+    /* ----- Màn chuyển sang trang đơn: vòng tiến trình + 3 bước ----- */
+    .ice-return-wave {
+        clip-path: circle(0% at 50% 50%);
+        transition: opacity .32s ease, clip-path .85s cubic-bezier(.22, 1, .36, 1);
+    }
+    .ice-return-wave.is-active { clip-path: circle(150% at 50% 50%); }
+    .rw-orb {
+        position: relative;
+        width: 132px;
+        height: 132px;
+        display: grid;
+        place-items: center;
+        z-index: 2;
+    }
+    .rw-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .rw-track { fill: none; stroke: rgba(125, 211, 252, .45); stroke-width: 6; }
+    .rw-prog {
+        fill: none;
+        stroke: url(#rwGrad);
+        stroke-width: 6;
+        stroke-linecap: round;
+        stroke-dasharray: 327;
+        stroke-dashoffset: 327;
+    }
+    .ice-return-wave.is-active .rw-prog { animation: rwFill 1.3s cubic-bezier(.4, 0, .2, 1) .15s forwards; }
+    @keyframes rwFill { to { stroke-dashoffset: 0; } }
+    .rw-shoe { width: 70px; height: auto; filter: drop-shadow(0 8px 10px rgba(3, 105, 161, .3)); animation: rwBob .9s ease-in-out infinite alternate; }
+    @keyframes rwBob { from { transform: translateY(2px) rotate(-3deg); } to { transform: translateY(-4px) rotate(3deg); } }
+    .rw-steps {
+        list-style: none;
+        margin: 4px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 9px;
+        position: relative;
+        z-index: 2;
+        text-align: left;
+    }
+    .rw-steps li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: .98rem;
+        font-weight: 750;
+        color: #0f2a43;
+        opacity: 0;
+        transform: translateY(10px);
+        transition: opacity .4s ease, transform .5s cubic-bezier(.22, 1, .36, 1);
+    }
+    .rw-steps li::before {
+        content: "✓";
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #84cc16;
+        color: #fff;
+        display: inline-grid;
+        place-items: center;
+        font-size: .72rem;
+        font-weight: 900;
+    }
+    .rw-steps b { color: #0369a1; font-weight: 900; }
+    .ice-return-wave.is-active .rw-steps li { opacity: 1; transform: none; }
+    .ice-return-wave.is-active .rw-steps li:nth-child(1) { transition-delay: .4s; }
+    .ice-return-wave.is-active .rw-steps li:nth-child(2) { transition-delay: .7s; }
+    .ice-return-wave.is-active .rw-steps li:nth-child(3) { transition-delay: 1s; }
+    @media (prefers-reduced-motion: reduce) {
+        .rw-shoe, .rw-prog { animation: none !important; }
+        .rw-prog { stroke-dashoffset: 0; }
+        .rw-steps li { transition: none !important; opacity: 1; transform: none; }
+    }
+</style>
+
+<style>
+    /* =====================================================
+       03 • ĐIỀU KIỆN: thêm quy trình chạy, radar quét, dấu kiểm định, tia quét, tia lấp lánh
+       ===================================================== */
+
+    /* --- Radar quét xoay chậm sau lưng (nằm trong lớp bản vẽ nên trượt cùng parallax) --- */
+    .ice-radar-wrap { position: absolute; inset: 0; display: grid; place-items: center; }
+    .ice-radar {
+        width: clamp(320px, 40vw, 560px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: conic-gradient(from 0deg,
+            rgba(14, 165, 233, 0) 0deg,
+            rgba(14, 165, 233, 0) 250deg,
+            rgba(14, 165, 233, .45) 335deg,
+            rgba(125, 211, 252, 1) 359deg,
+            rgba(14, 165, 233, 0) 360deg);
+        -webkit-mask: radial-gradient(circle, transparent 0, #000 20%, #000 100%);
+        mask: radial-gradient(circle, transparent 0, #000 20%, #000 100%);
+    }
+    .ice-scene.is-active .ice-radar { animation: iceRadar 6s linear infinite; }
+    @keyframes iceRadar { to { transform: rotate(360deg); } }
+
+    /* --- Tia lấp lánh bay lên lấp chỗ trống hai bên --- */
+    .ice-scene[data-scene-panel="2"] > .ice-fx2 {
+        position: absolute !important;
+        inset: 0;
+        z-index: 1 !important;
+        pointer-events: none;
+        overflow: hidden;
+    }
+    .ice-fx2 span {
+        position: absolute;
+        left: var(--x);
+        top: var(--y);
+        width: var(--s);
+        height: var(--s);
+        border-radius: 50%;
+        background: var(--c);
+        box-shadow: 0 0 12px 2px var(--c);
+        opacity: 0;
+    }
+    .ice-scene.is-active .ice-fx2 span { animation: iceSpark var(--d) ease-in-out var(--dl) infinite; }
+    @keyframes iceSpark {
+        0%   { opacity: 0; transform: translate3d(0, 24px, 0) scale(.4); }
+        25%  { opacity: .95; }
+        70%  { opacity: .8; }
+        100% { opacity: 0; transform: translate3d(var(--dx, 10px), -90px, 0) scale(1.1); }
+    }
+
+    /* --- Huy hiệu "ĐIỀU KIỆN ÁP DỤNG": vệt sáng lướt qua --- */
+    .ice-scene[data-scene-panel="2"] .ice-modal-badge { position: relative; overflow: hidden; }
+    .ice-scene[data-scene-panel="2"] .ice-modal-badge::after {
+        content: "";
+        position: absolute;
+        top: 0; bottom: 0; left: -60%;
+        width: 40%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent);
+        transform: skewX(-20deg);
+    }
+    .ice-scene.is-active[data-scene-panel="2"] .ice-modal-badge::after { animation: iceBadgeShine 3.2s ease-in-out 1.2s infinite; }
+    @keyframes iceBadgeShine { 0% { left: -60%; } 55%, 100% { left: 130%; } }
+
+    /* --- Khung kiểm tra: tia laser quét dọc như đang soi điều kiện --- */
+    .ice-checklist-box { position: relative; overflow: hidden; }
+    .ice-checklist-box::after {
+        content: "";
+        position: absolute;
+        left: 0; right: 0; top: -35%;
+        height: 32%;
+        pointer-events: none;
+        background: linear-gradient(180deg, transparent 0%, rgba(56, 189, 248, .22) 45%, rgba(255, 255, 255, .85) 50%, rgba(56, 189, 248, .22) 55%, transparent 100%);
+        opacity: 0;
+    }
+    .ice-scene.is-active .ice-checklist-box::after { animation: iceScanDown 4.2s ease-in-out 1.4s infinite; }
+    @keyframes iceScanDown {
+        0%   { top: -35%; opacity: 0; }
+        10%  { opacity: 1; }
+        55%  { top: 105%; opacity: 1; }
+        62%, 100% { top: 105%; opacity: 0; }
+    }
+
+    /* --- Dấu ✓ / ✕ bật ra lần lượt trước từng điều kiện --- */
+    .ice-cond-group li { position: relative; padding-left: 34px; }
+    .ice-cond-group li::before {
+        content: "✓";
+        position: absolute;
+        left: 0; top: 1px;
+        width: 23px; height: 23px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #65a30d;
+        color: #fff;
+        font-size: .74rem;
+        font-weight: 900;
+        box-shadow: 0 6px 12px rgba(101, 163, 13, .35);
+        transform: scale(0);
+    }
+    .ice-cond-group.is-no li::before {
+        content: "✕";
+        background: #dc2626;
+        box-shadow: 0 6px 12px rgba(220, 38, 38, .3);
+    }
+    .ice-cond-group li:nth-child(1) { --n: 0; }
+    .ice-cond-group li:nth-child(2) { --n: 1; }
+    .ice-cond-group.is-no li:nth-child(1) { --n: 2; }
+    .ice-cond-group.is-no li:nth-child(2) { --n: 3; }
+    .ice-scene.is-active .ice-cond-group li::before {
+        animation: iceTickPop .6s cubic-bezier(.34, 1.56, .64, 1) calc(1s + var(--n, 0) * .2s) both;
+    }
+    @keyframes iceTickPop {
+        0%   { transform: scale(0) rotate(-90deg); }
+        100% { transform: scale(1) rotate(0deg); }
+    }
+
+    /* --- Con dấu "ĐÃ KIỂM TRA" đóng xuống thẻ 07 DAYS CARE --- */
+    .ice-stamp {
+        position: absolute;
+        right: 20px;
+        bottom: 16px;
+        z-index: 3;
+        padding: 6px 14px;
+        border: 3px solid #65a30d;
+        border-radius: 12px;
+        background: rgba(236, 252, 203, .6);
+        color: #4d7c0f;
+        text-align: center;
+        line-height: 1.1;
+        letter-spacing: .06em;
+        pointer-events: none;
+        opacity: 0;
+        transform: rotate(-12deg) scale(2.6);
+    }
+    .ice-stamp b { display: block; font-size: 1rem; font-weight: 950; }
+    .ice-stamp span { font-size: .62rem; font-weight: 800; opacity: .85; }
+    .ice-scene.is-active .ice-stamp {
+        animation:
+            iceStamp .7s cubic-bezier(.2, 1.4, .4, 1) 1.6s both,
+            iceStampGlow 3s ease-in-out 2.4s infinite;
+    }
+    @keyframes iceStamp {
+        0%   { opacity: 0; transform: rotate(-12deg) scale(2.6); }
+        60%  { opacity: 1; transform: rotate(-12deg) scale(.92); }
+        100% { opacity: 1; transform: rotate(-12deg) scale(1); }
+    }
+    @keyframes iceStampGlow {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(132, 204, 22, 0); }
+        50%      { box-shadow: 0 0 16px 3px rgba(132, 204, 22, .45); }
+    }
+
+    /* --- Quy trình đổi trả: chấm sáng chạy qua 5 nút, nút nào tới thì bật sáng --- */
+    .ice-flow {
+        position: relative;
+        display: flex;
+        width: 100%;
+        max-width: 1180px;
+        margin-top: 24px;
+        padding: 0 6px;
+    }
+    .ice-flow-line {
+        position: absolute;
+        left: 10%; right: 10%;
+        top: 27px;
+        height: 4px;
+        border-radius: 4px;
+        background: rgba(125, 211, 252, .55);
+    }
+    .ice-flow-line i {
+        display: block;
+        width: 0; height: 100%;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #38bdf8, #22d3ee, #84cc16);
+        box-shadow: 0 0 10px rgba(56, 189, 248, .6);
+    }
+    .ice-flow-dot {
+        position: absolute;
+        top: 50%; left: 0;
+        width: 14px; height: 14px;
+        margin: -7px 0 0 -7px;
+        border-radius: 50%;
+        background: #a3e635;
+        box-shadow: 0 0 0 5px rgba(163, 230, 53, .3), 0 0 16px rgba(163, 230, 53, .9);
+        opacity: 0;
+    }
+    .ice-scene.is-active .ice-flow-line i { animation: iceFlowFill 5s linear 1.1s infinite; }
+    .ice-scene.is-active .ice-flow-dot { animation: iceFlowDot 5s linear 1.1s infinite; }
+    @keyframes iceFlowFill {
+        0%   { width: 0; opacity: 1; }
+        80%  { width: 100%; opacity: 1; }
+        92%  { width: 100%; opacity: 0; }
+        100% { width: 0; opacity: 0; }
+    }
+    @keyframes iceFlowDot {
+        0%   { left: 0; opacity: 0; }
+        4%   { opacity: 1; }
+        80%  { left: 100%; opacity: 1; }
+        88%, 100% { left: 100%; opacity: 0; }
+    }
+    .ice-flow-node { position: relative; z-index: 1; flex: 1; text-align: center; }
+    .ice-flow-node span {
+        width: 54px; height: 54px;
+        margin: 0 auto 8px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        font-size: 1.35rem;
+        background: #fff;
+        border: 3px solid #bae6fd;
+        box-shadow: 0 8px 18px rgba(14, 116, 144, .14);
+    }
+    .ice-flow-node em {
+        font-style: normal;
+        font-weight: 800;
+        font-size: .9rem;
+        color: #0f2a43;
+    }
+    .ice-scene.is-active .ice-flow-node span { animation: iceFlowNode 5s ease-out calc(1.1s + var(--k, 0) * 1s) infinite; }
+    @keyframes iceFlowNode {
+        0%   { transform: scale(1); background: #fff; border-color: #bae6fd; box-shadow: 0 8px 18px rgba(14, 116, 144, .14); }
+        5%   { transform: scale(1.22); background: linear-gradient(145deg, #0ea5e9, #0369a1); border-color: #fff; box-shadow: 0 0 0 8px rgba(56, 189, 248, .3), 0 14px 24px rgba(3, 105, 161, .35); }
+        28%  { transform: scale(1.08); background: linear-gradient(145deg, #0ea5e9, #0369a1); border-color: #fff; box-shadow: 0 0 0 5px rgba(56, 189, 248, .22), 0 10px 20px rgba(3, 105, 161, .3); }
+        50%, 100% { transform: scale(1); background: #fff; border-color: #bae6fd; box-shadow: 0 8px 18px rgba(14, 116, 144, .14); }
+    }
+
+    @media (max-width: 575.98px) {
+        .ice-flow-node span { width: 40px; height: 40px; font-size: 1rem; }
+        .ice-flow-line { top: 20px; }
+        .ice-flow-node em { font-size: .7rem; }
+        .ice-stamp { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ice-radar, .ice-fx2 span, .ice-checklist-box::after, .ice-stamp,
+        .ice-flow-line i, .ice-flow-dot, .ice-flow-node span,
+        .ice-scene[data-scene-panel="2"] .ice-modal-badge::after { animation: none !important; }
+        .ice-cond-group li::before { transform: none !important; }
+        .ice-stamp { opacity: 1; transform: rotate(-12deg); }
+        .ice-fx2 { display: none; }
+    }
+</style>
+
 <?php if (!$filtered): ?>
 
     <?php /* ================= BANNER SLIDER ================= */ ?>
@@ -3231,6 +3546,7 @@ include 'includes/header.php';
                 <!-- Cảnh 2: ĐIỀU KIỆN ÁP DỤNG chia 2 cột Được / Chưa áp dụng + thẻ 3 bước thực hiện + Bản vẽ vòng cung tâm kiểm tra & mặt cắt đệm -->
                 <div class="ice-scene" data-scene-panel="2">
                     <div class="ice-terms-blueprint" aria-hidden="true">
+                        <div class="ice-radar-wrap"><div class="ice-radar"></div></div>
                         <svg class="ice-blueprint-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#0369a1" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="960" cy="540" r="390" stroke-width="1" stroke-dasharray="14 9" opacity="0.45"/>
                             <circle cx="960" cy="540" r="275" stroke-width="1.1" opacity="0.52"/>
@@ -3311,14 +3627,67 @@ include 'includes/header.php';
                                 <li><b>2</b><span>Chọn đơn đã <strong>Đã giao</strong> còn hạn</span></li>
                                 <li><b>3</b><span>Bấm <strong>Đổi trả ngay</strong> để gửi yêu cầu</span></li>
                             </ol>
+                            <div class="ice-stamp" aria-hidden="true"><b>ĐÃ KIỂM TRA</b><span>7 DAYS CARE</span></div>
                             <span id="return7DaysCardTag" class="ice-float-price">7 NGÀY</span>
                         </div>
+                    </div>
+                    <div class="ice-flow ice-stagger" aria-hidden="true">
+                        <div class="ice-flow-line"><i></i><b class="ice-flow-dot"></b></div>
+                        <div class="ice-flow-node" style="--k:0"><span>📦</span><em>Nhận hàng</em></div>
+                        <div class="ice-flow-node" style="--k:1"><span>🔍</span><em>Kiểm tra giày</em></div>
+                        <div class="ice-flow-node" style="--k:2"><span>📝</span><em>Gửi yêu cầu</em></div>
+                        <div class="ice-flow-node" style="--k:3"><span>✅</span><em>Cửa hàng duyệt</em></div>
+                        <div class="ice-flow-node" style="--k:4"><span>🔁</span><em>Đổi / hoàn tiền</em></div>
+                    </div>
+                    <div class="ice-fx2" aria-hidden="true">
+                        <span style="--x:6.9%;--y:80.9%;--s:5px;--c:#f472b6;--d:5.1s;--dl:4.1s;--dx:-11px"></span>
+                        <span style="--x:2.6%;--y:64.2%;--s:5px;--c:#22d3ee;--d:3.9s;--dl:1.0s;--dx:16px"></span>
+                        <span style="--x:10.7%;--y:90.5%;--s:5px;--c:#22d3ee;--d:5.8s;--dl:1.3s;--dx:-15px"></span>
+                        <span style="--x:52.5%;--y:41.2%;--s:10px;--c:#22d3ee;--d:5.3s;--dl:1.7s;--dx:11px"></span>
+                        <span style="--x:88.5%;--y:72.2%;--s:8px;--c:#f472b6;--d:4.8s;--dl:4.2s;--dx:-1px"></span>
+                        <span style="--x:6.5%;--y:35.1%;--s:7px;--c:#22d3ee;--d:4.9s;--dl:1.5s;--dx:4px"></span>
+                        <span style="--x:94.7%;--y:40.2%;--s:7px;--c:#a3e635;--d:6.0s;--dl:1.9s;--dx:18px"></span>
+                        <span style="--x:88.4%;--y:51.1%;--s:7px;--c:#22d3ee;--d:4.9s;--dl:3.6s;--dx:-20px"></span>
+                        <span style="--x:47.5%;--y:34.0%;--s:7px;--c:#818cf8;--d:5.1s;--dl:3.1s;--dx:4px"></span>
+                        <span style="--x:6.3%;--y:88.3%;--s:7px;--c:#a3e635;--d:5.2s;--dl:2.2s;--dx:-11px"></span>
+                        <span style="--x:81.9%;--y:86.8%;--s:8px;--c:#38bdf8;--d:4.0s;--dl:1.8s;--dx:-7px"></span>
+                        <span style="--x:92.3%;--y:73.8%;--s:7px;--c:#818cf8;--d:5.9s;--dl:4.3s;--dx:-15px"></span>
+                        <span style="--x:3.2%;--y:60.1%;--s:10px;--c:#a3e635;--d:4.3s;--dl:0.0s;--dx:2px"></span>
+                        <span style="--x:10.0%;--y:72.8%;--s:10px;--c:#22d3ee;--d:5.3s;--dl:3.3s;--dx:5px"></span>
+                        <span style="--x:70.7%;--y:54.3%;--s:8px;--c:#fb923c;--d:3.9s;--dl:2.9s;--dx:-21px"></span>
+                        <span style="--x:4.9%;--y:51.1%;--s:5px;--c:#38bdf8;--d:3.6s;--dl:0.7s;--dx:-18px"></span>
+                        <span style="--x:16.2%;--y:68.1%;--s:6px;--c:#818cf8;--d:4.3s;--dl:1.6s;--dx:-1px"></span>
+                        <span style="--x:81.7%;--y:59.8%;--s:7px;--c:#38bdf8;--d:4.0s;--dl:3.4s;--dx:23px"></span>
                     </div>
                 </div>
             </div>
 
             <div id="return7DaysWave" class="ice-return-wave" aria-hidden="true">
+                <div class="rw-orb">
+                    <svg class="rw-ring" viewBox="0 0 120 120" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="rwGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0" stop-color="#38bdf8"/>
+                                <stop offset=".6" stop-color="#22d3ee"/>
+                                <stop offset="1" stop-color="#84cc16"/>
+                            </linearGradient>
+                        </defs>
+                        <circle class="rw-track" cx="60" cy="60" r="52"/>
+                        <circle class="rw-prog" cx="60" cy="60" r="52"/>
+                    </svg>
+                    <svg class="rw-shoe" viewBox="0 0 68 36" aria-hidden="true">
+                        <path d="M5 26 C4 19 6 11 10 8 C13 6 16 9 20 10 C24 14 28 13 32 9 L36 8 C41 15 49 18 56 19 C62 20 65 23 65 26 Z" fill="#0ea5e9"/>
+                        <path d="M4 26 H65 C66 31 62 33 57 33 H11 C6 33 4 31 4 26 Z" fill="#fff" stroke="#0f172a" stroke-width="1.6"/>
+                        <path d="M5 26 C4 19 6 11 10 8 C13 6 16 9 20 10 C24 14 28 13 32 9 L36 8 C41 15 49 18 56 19 C62 20 65 23 65 26" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                        <path d="M31 12 L36 17 M35 10 L41 16 M28 14 L33 18" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </div>
                 <span class="ice-return-wave-pill">Đang mở mục đổi trả...</span>
+                <ul class="rw-steps">
+                    <li>Kiểm tra đơn hàng <b id="rwOrder"></b></li>
+                    <li>Xác nhận còn hạn <b id="rwDays"></b></li>
+                    <li>Mở biểu mẫu đổi trả</li>
+                </ul>
             </div>
 
             <div class="ice-stage-bottom">
@@ -3762,6 +4131,9 @@ include 'includes/header.php';
                 e.preventDefault();
                 navigating = true;
 
+                const rwO = document.getElementById('rwOrder'), rwD = document.getElementById('rwDays');
+                if (rwO) rwO.textContent = Number(info.order_id) > 0 ? '#' + Number(info.order_id) : '';
+                if (rwD) rwD.textContent = info.days_left_txt ? '(' + info.days_left_txt.toLowerCase() + ')' : '';
                 if (card) card.classList.add('is-returning');
                 if (waveEl) {
                     waveEl.classList.remove('is-active');
@@ -3771,7 +4143,7 @@ include 'includes/header.php';
 
                 setTimeout(function () {
                     window.location.href = targetHref;
-                }, 580);
+                }, 1600);
             });
         }
 
