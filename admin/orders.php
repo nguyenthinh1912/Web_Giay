@@ -38,8 +38,14 @@ const ADMIN_RETURN_TYPES = [
     'exchange' => 'Đổi hàng (đổi size / màu / sản phẩm)',
 ];
 
+// Tên ngắn hiển thị trong danh sách
+const ADMIN_RETURN_TYPE_SHORT = [
+    'return'   => 'Hoàn tiền',
+    'exchange' => 'Đổi hàng',
+];
+
 const ADMIN_RETURN_STATUS_TEXT = [
-    'requested' => 'Chờ cửa hàng duyệt',
+    'requested' => 'Chờ duyệt',
     'approved'  => 'Đã duyệt',
     'rejected'  => 'Từ chối',
     'completed' => 'Hoàn tất',
@@ -50,6 +56,12 @@ const ADMIN_RETURN_STATUS_BADGE = [
     'approved'  => 'bg-info text-dark',
     'rejected'  => 'bg-danger',
     'completed' => 'bg-success',
+];
+
+// Yêu cầu hoàn trả chỉ được chuyển theo các bước hợp lệ này (Từ chối / Hoàn tất là trạng thái kết thúc)
+const ADMIN_RETURN_TRANSITIONS = [
+    'requested' => ['approved', 'rejected'],
+    'approved'  => ['approved', 'completed', 'rejected'], // approved -> approved = chỉ cập nhật ghi chú
 ];
 
 /** Đảm bảo bảng order_returns tồn tại trước khi truy vấn/cập nhật. */
@@ -81,6 +93,39 @@ function admin_ensure_returns_table(): void
                 KEY `idx_order_returns_user_id` (`user_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
+    }
+}
+
+/**
+ * Đảm bảo bảng orders có cột delivered_at (ngày giờ giao hàng thành công).
+ * Cột này dùng để tính hạn 7 ngày hoàn trả / đổi hàng ở phía khách.
+ * Lần đầu chạy sẽ tự thêm cột và điền tạm cho các đơn đã giao trước đó
+ * (lấy updated_at, nếu không có thì lấy created_at).
+ */
+function admin_ensure_delivered_at(): bool
+{
+    static $ok = null;
+    if ($ok !== null) {
+        return $ok;
+    }
+
+    try {
+        $hasCol = function (string $col): bool {
+            return (int)q(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = ?",
+                [$col]
+            )->fetchColumn() > 0;
+        };
+
+        if (!$hasCol('delivered_at')) {
+            q("ALTER TABLE `orders` ADD COLUMN `delivered_at` DATETIME NULL DEFAULT NULL");
+            $src = $hasCol('updated_at') ? 'COALESCE(updated_at, created_at)' : 'created_at';
+            q("UPDATE orders SET delivered_at = $src WHERE status = 'delivered' AND delivered_at IS NULL");
+        }
+        return $ok = true;
+    } catch (Throwable $e) {
+        return $ok = false;
     }
 }
 
@@ -154,9 +199,12 @@ function change_order_status(int $id, string $newStatus, string $reason = ''): a
     if ($oldPos !== false && $newPos !== false && $newPos === $oldPos + 1) {
         q("UPDATE orders SET status = ? WHERE id = ?", [$newStatus, $id]);
 
-        // Giao thành công thì coi như đã thanh toán
+        // Giao thành công: đánh dấu đã thanh toán + ghi lại thời điểm giao (mốc tính 7 ngày đổi trả)
         if ($newStatus === 'delivered') {
             q("UPDATE orders SET payment_status = 'paid' WHERE id = ?", [$id]);
+            if (admin_ensure_delivered_at()) {
+                q("UPDATE orders SET delivered_at = NOW() WHERE id = ?", [$id]);
+            }
         }
         return ['Đã cập nhật trạng thái.', 'success'];
     }
@@ -167,9 +215,12 @@ function change_order_status(int $id, string $newStatus, string $reason = ''): a
 
 /**
  * Cập nhật trạng thái yêu cầu hoàn / đổi hàng của khách.
+ *  - Chỉ chuyển theo ADMIN_RETURN_TRANSITIONS.
+ *  - Từ chối bắt buộc phải có lý do để khách nhìn thấy.
+ *  - $keepNote = true: nếu ghi chú để trống thì giữ nguyên ghi chú cũ (dùng cho nút bấm nhanh ở danh sách).
  * Trả về [nội dung thông báo, loại thông báo].
  */
-function update_return_request(int $orderId, int $returnId, string $retStatus, string $adminNote): array
+function update_return_request(int $orderId, int $returnId, string $retStatus, string $adminNote, bool $keepNote = false): array
 {
     if ($orderId <= 0 || $returnId <= 0 || !isset(ADMIN_RETURN_STATUS_TEXT[$retStatus]) || $retStatus === 'requested') {
         return ['Thao tác hoàn trả không hợp lệ.', 'danger'];
@@ -186,13 +237,60 @@ function update_return_request(int $orderId, int $returnId, string $retStatus, s
         return ['Không tìm thấy yêu cầu hoàn trả.', 'danger'];
     }
 
-    q(
-        "UPDATE order_returns SET status = ?, admin_note = ? WHERE id = ? AND order_id = ?",
-        [$retStatus, $adminNote !== '' ? $adminNote : null, $returnId, $orderId]
-    );
+    $from = (string)($req['status'] ?? '');
+    if (!in_array($retStatus, ADMIN_RETURN_TRANSITIONS[$from] ?? [], true)) {
+        return [
+            'Yêu cầu này đang ở trạng thái "' . (ADMIN_RETURN_STATUS_TEXT[$from] ?? $from) . '" nên không thể chuyển sang "'
+            . ADMIN_RETURN_STATUS_TEXT[$retStatus] . '".',
+            'danger',
+        ];
+    }
 
-    return ['Đã cập nhật trạng thái yêu cầu hoàn / đổi hàng.', 'success'];
+    if ($retStatus === 'rejected' && $adminNote === '') {
+        return ['Vui lòng nhập lý do từ chối để khách hàng biết.', 'danger'];
+    }
+
+    if ($keepNote && $adminNote === '') {
+        q("UPDATE order_returns SET status = ? WHERE id = ? AND order_id = ?", [$retStatus, $returnId, $orderId]);
+    } else {
+        q(
+            "UPDATE order_returns SET status = ?, admin_note = ? WHERE id = ? AND order_id = ?",
+            [$retStatus, $adminNote !== '' ? $adminNote : null, $returnId, $orderId]
+        );
+    }
+
+    $msg = [
+        'approved'  => $from === 'approved' ? 'Đã lưu ghi chú phản hồi cho khách.' : 'Đã duyệt yêu cầu hoàn trả / đổi hàng.',
+        'rejected'  => 'Đã từ chối yêu cầu hoàn trả / đổi hàng.',
+        'completed' => 'Đã hoàn tất yêu cầu hoàn trả / đổi hàng.',
+    ][$retStatus] ?? 'Đã cập nhật yêu cầu hoàn trả / đổi hàng.';
+
+    return [$msg, 'success'];
 }
+
+/** Sinh form nhỏ (nút bấm nhanh) xử lý yêu cầu hoàn trả ngay trong danh sách đơn. */
+function admin_return_quick_form(array $row, string $to, string $label, string $btnClass, string $msg, bool $needReason, string $fStatus, string $fRet): string
+{
+    $attr = $needReason
+        ? 'data-prompt="' . e($msg) . '"'
+        : 'data-confirm="' . e($msg) . '"';
+
+    return '<form method="post" class="m-0 js-ret-quick" ' . $attr . '>'
+        . '<input type="hidden" name="form_action" value="return_status">'
+        . '<input type="hidden" name="id" value="' . (int)$row['id'] . '">'
+        . '<input type="hidden" name="return_id" value="' . (int)$row['ret_id'] . '">'
+        . '<input type="hidden" name="return_status" value="' . e($to) . '">'
+        . '<input type="hidden" name="admin_note" value="">'
+        . '<input type="hidden" name="keep_note" value="1">'
+        . '<input type="hidden" name="from_list" value="1">'
+        . '<input type="hidden" name="f_status" value="' . e($fStatus) . '">'
+        . '<input type="hidden" name="f_ret" value="' . e($fRet) . '">'
+        . '<button class="btn btn-sm ' . $btnClass . '">' . e($label) . '</button>'
+        . '</form>';
+}
+
+// Đảm bảo có cột delivered_at (chỉ tốn 1 truy vấn nhỏ mỗi lần tải trang)
+admin_ensure_delivered_at();
 
 /* ====================================================================
 1. XỬ LÝ FORM (đổi trạng thái đơn & xử lý yêu cầu hoàn/đổi hàng)
@@ -205,9 +303,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $returnId  = (int)($_POST['return_id'] ?? 0);
         $retStatus = (string)($_POST['return_status'] ?? '');
         $adminNote = mb_substr(trim((string)($_POST['admin_note'] ?? '')), 0, 255, 'UTF-8');
+        $keepNote  = !empty($_POST['keep_note']);
 
-        [$message, $type] = update_return_request($id, $returnId, $retStatus, $adminNote);
+        [$message, $type] = update_return_request($id, $returnId, $retStatus, $adminNote, $keepNote);
         flash($message, $type);
+
+        // Bấm từ danh sách → quay lại danh sách, giữ nguyên bộ lọc đang chọn
+        if (!empty($_POST['from_list'])) {
+            $qs = [];
+            $fs = (string)($_POST['f_status'] ?? '');
+            if ($fs !== '' && isset(STATUS[$fs])) {
+                $qs['status'] = $fs;
+            }
+            if ((string)($_POST['f_ret'] ?? '') === 'pending') {
+                $qs['ret'] = 'pending';
+            }
+            redirect('orders.php' . ($qs ? '?' . http_build_query($qs) : ''));
+        }
+
         redirect('orders.php' . ($id > 0 ? '?id=' . $id : ''));
     }
 
@@ -242,17 +355,11 @@ if (!empty($_GET['id'])):
 
     $items = q("SELECT * FROM order_items WHERE order_id = ?", [$id])->fetchAll();
 
-    $returnReq = null;
-    $hasReturnTable = (int)q(
-        "SELECT COUNT(*) FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_returns'"
-    )->fetchColumn();
-    if ($hasReturnTable > 0) {
-        $returnReq = q(
-            "SELECT * FROM order_returns WHERE order_id = ? ORDER BY id DESC LIMIT 1",
-            [$id]
-        )->fetch();
-    }
+    admin_ensure_returns_table();
+    $returnReq = q(
+        "SELECT * FROM order_returns WHERE order_id = ? ORDER BY id DESC LIMIT 1",
+        [$id]
+    )->fetch();
 
     $status    = (string)($order['status'] ?? '');
     $isFinal   = in_array($status, ['cancelled', 'delivered'], true);
@@ -263,6 +370,10 @@ if (!empty($_GET['id'])):
     $totalVal  = (float)($order['total'] ?? 0);
     $discVal   = (float)($order['discount'] ?? 0);
     $payMethod = (string)($order['payment_method'] ?? '');
+
+    // Thời điểm giao & hạn đổi trả (7 ngày, ngày giao = ngày 1)
+    $deliveredTs = (!empty($order['delivered_at'])) ? strtotime((string)$order['delivered_at']) : false;
+    $returnDeadline = $deliveredTs ? strtotime('+6 days', strtotime(date('Y-m-d', $deliveredTs))) : false;
 ?>
 
 <style>
@@ -295,11 +406,59 @@ if (!empty($_GET['id'])):
 
     .info-card dt { font-weight: 500; color: #6c757d; }
     .info-card dd { margin-bottom: .5rem; }
+
+    /* ----- Khung xử lý yêu cầu hoàn trả / đổi hàng ----- */
+    .ar-card { border: 1.5px solid #9dd6ca; border-radius: 14px; overflow: hidden; }
+    .ar-head {
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+        padding: 14px 20px; background: #e6f4f1; border-bottom: 1px solid #c7ebe3;
+    }
+    .ar-head h5 { margin: 0; color: #134e4a; font-weight: 700; }
+    .ar-status { font-size: .95rem; padding: .5em 1em; border-radius: 999px; }
+
+    .ar-steps { display: flex; list-style: none; margin: 0 0 18px; padding: 0; }
+    .ar-step { flex: 1; position: relative; text-align: center; font-size: .85rem; font-weight: 600; color: #94a3b8; }
+    .ar-step::before {
+        content: ''; position: absolute; top: 16px; right: 50%; width: 100%; height: 3px; background: #e2e8f0;
+    }
+    .ar-step:first-child::before { display: none; }
+    .ar-step.is-done::before, .ar-step.is-current::before { background: #14b8a6; }
+    .ar-step.is-rejected::before { background: #f87171; }
+    .ar-dot {
+        position: relative; z-index: 1; width: 34px; height: 34px; margin: 0 auto 6px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center; font-weight: 700;
+        background: #f1f5f9; border: 2px solid #e2e8f0; color: #94a3b8;
+    }
+    .ar-step.is-done, .ar-step.is-current { color: #134e4a; }
+    .ar-step.is-done .ar-dot     { background: #14b8a6; border-color: #14b8a6; color: #fff; }
+    .ar-step.is-current .ar-dot  { background: #fff; border-color: #0f766e; color: #0f766e; }
+    .ar-step.is-rejected         { color: #991b1b; }
+    .ar-step.is-rejected .ar-dot { background: #ef4444; border-color: #ef4444; color: #fff; }
+
+    .ar-detail { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px 16px; margin-bottom: 18px; }
+    .ar-row { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px dashed #e2e8f0; }
+    .ar-row:last-child { border-bottom: 0; }
+    .ar-row dt { flex: 0 0 150px; color: #64748b; font-weight: 500; }
+    .ar-row dd { margin: 0; flex: 1; font-weight: 600; word-break: break-word; }
+    @media (max-width: 575.98px) {
+        .ar-row { flex-direction: column; gap: 2px; }
+        .ar-row dt { flex: none; }
+    }
+
+    .ar-actions .btn { min-height: 44px; padding: 8px 22px; font-weight: 600; border-radius: 10px; transition: transform .15s ease, box-shadow .2s ease; }
+    .ar-actions .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0, 0, 0, .12); }
+    .ar-actions .btn:active { transform: scale(.98); box-shadow: none; }
+    @media (prefers-reduced-motion: reduce) { .ar-actions .btn { transition: none; } }
 </style>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
     <h3 class="m-0">Đơn hàng #<?= (int)$order['id'] ?> <?= badge($status) ?></h3>
-    <span class="text-muted">Đặt lúc <?= !empty($order['created_at']) ? date('d/m/Y H:i', strtotime((string)$order['created_at'])) : '' ?></span>
+    <div class="text-muted text-end">
+        <div>Đặt lúc <?= !empty($order['created_at']) ? date('d/m/Y H:i', strtotime((string)$order['created_at'])) : '' ?></div>
+        <?php if ($deliveredTs): ?>
+            <div>Giao lúc <?= date('d/m/Y H:i', $deliveredTs) ?></div>
+        <?php endif; ?>
+    </div>
 </div>
 
 <!-- ===== Trạng thái đơn hàng ===== -->
@@ -400,51 +559,137 @@ if (!empty($_GET['id'])):
 
 <!-- ===== Yêu cầu hoàn trả / đổi hàng của khách ===== -->
 <?php if ($returnReq): ?>
-    <?php $retSt = (string)($returnReq['status'] ?? 'requested'); ?>
-    <div class="card border-primary shadow-sm mb-4">
-        <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <h5 class="mb-0 text-primary">🔁 Yêu cầu hoàn trả / đổi hàng từ khách</h5>
-            <span class="badge <?= ADMIN_RETURN_STATUS_BADGE[$retSt] ?? 'bg-secondary' ?>">
+    <?php
+        $retSt      = (string)($returnReq['status'] ?? 'requested');
+        $retFinal   = !isset(ADMIN_RETURN_TRANSITIONS[$retSt]); // rejected / completed
+        $arFlow     = $retSt === 'rejected'
+            ? [['requested', 'Khách gửi yêu cầu'], ['rejected', 'Đã từ chối']]
+            : [['requested', 'Khách gửi yêu cầu'], ['approved', 'Đã duyệt'], ['completed', 'Hoàn tất']];
+        $arRank     = ['requested' => 0, 'approved' => 1, 'rejected' => 1, 'completed' => 2][$retSt] ?? 0;
+    ?>
+    <div class="ar-card shadow-sm mb-4" id="returnBox">
+        <div class="ar-head">
+            <h5>🔁 Yêu cầu hoàn trả / đổi hàng từ khách</h5>
+            <span class="badge ar-status <?= ADMIN_RETURN_STATUS_BADGE[$retSt] ?? 'bg-secondary' ?>">
                 <?= e(ADMIN_RETURN_STATUS_TEXT[$retSt] ?? $retSt) ?>
             </span>
         </div>
-        <div class="card-body">
-            <div class="mb-3">
-                <div><strong>Hình thức:</strong> <?= e(ADMIN_RETURN_TYPES[(string)($returnReq['type'] ?? 'return')] ?? (string)($returnReq['type'] ?? '')) ?></div>
-                <div class="mt-1"><strong>Lý do khách gửi:</strong> <?= e((string)($returnReq['reason'] ?? '')) ?></div>
+
+        <div class="p-3 p-md-4 bg-white">
+            <!-- Tiến trình -->
+            <ol class="ar-steps" aria-label="Tiến trình xử lý">
+                <?php foreach ($arFlow as $idx => $st):
+                    if ($retSt === 'completed')    $sc = 'is-done';
+                    elseif ($st[0] === 'rejected') $sc = 'is-rejected';
+                    elseif ($idx < $arRank)        $sc = 'is-done';
+                    elseif ($idx === $arRank)      $sc = 'is-current';
+                    else                           $sc = '';
+                    $mark = $sc === 'is-done' ? '✓' : ($sc === 'is-rejected' ? '✕' : (string)($idx + 1));
+                ?>
+                    <li class="ar-step <?= $sc ?>">
+                        <div class="ar-dot"><?= $mark ?></div>
+                        <?= e($st[1]) ?>
+                    </li>
+                <?php endforeach; ?>
+            </ol>
+
+            <!-- Nội dung khách gửi -->
+            <dl class="ar-detail">
+                <div class="ar-row">
+                    <dt>Hình thức</dt>
+                    <dd><?= e(ADMIN_RETURN_TYPES[(string)($returnReq['type'] ?? 'return')] ?? (string)($returnReq['type'] ?? '')) ?></dd>
+                </div>
+                <div class="ar-row">
+                    <dt>Lý do khách gửi</dt>
+                    <dd><?= e((string)($returnReq['reason'] ?? '')) ?></dd>
+                </div>
                 <?php if (!empty($returnReq['note'])): ?>
-                    <div class="mt-1"><strong>Ghi chú của khách:</strong> <?= e((string)$returnReq['note']) ?></div>
+                    <div class="ar-row">
+                        <dt>Ghi chú của khách</dt>
+                        <dd><?= e((string)$returnReq['note']) ?></dd>
+                    </div>
                 <?php endif; ?>
                 <?php if (!empty($returnReq['created_at'])): ?>
-                    <small class="text-muted d-block mt-1">Gửi lúc <?= date('d/m/Y H:i', strtotime((string)$returnReq['created_at'])) ?></small>
+                    <div class="ar-row">
+                        <dt>Gửi lúc</dt>
+                        <dd><?= date('d/m/Y H:i', strtotime((string)$returnReq['created_at'])) ?></dd>
+                    </div>
                 <?php endif; ?>
-            </div>
+                <?php if ($returnDeadline): ?>
+                    <div class="ar-row">
+                        <dt>Hạn đổi trả của đơn</dt>
+                        <dd>Hết ngày <?= date('d/m/Y', $returnDeadline) ?> (7 ngày kể từ ngày giao)</dd>
+                    </div>
+                <?php endif; ?>
+                <?php if ($retFinal && !empty($returnReq['admin_note'])): ?>
+                    <div class="ar-row">
+                        <dt>Phản hồi đã gửi khách</dt>
+                        <dd><?= e((string)$returnReq['admin_note']) ?></dd>
+                    </div>
+                <?php endif; ?>
+            </dl>
 
-            <form method="post" class="border-top pt-3">
-                <input type="hidden" name="form_action" value="return_status">
-                <input type="hidden" name="id" value="<?= (int)$order['id'] ?>">
-                <input type="hidden" name="return_id" value="<?= (int)$returnReq['id'] ?>">
-
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold">Cập nhật xử lý</label>
-                        <select name="return_status" class="form-select" required>
-                            <option value="approved" <?= $retSt === 'approved' ? 'selected' : '' ?>>Duyệt yêu cầu</option>
-                            <option value="rejected" <?= $retSt === 'rejected' ? 'selected' : '' ?>>Từ chối yêu cầu</option>
-                            <option value="completed" <?= $retSt === 'completed' ? 'selected' : '' ?>>Hoàn tất hoàn / đổi hàng</option>
-                        </select>
-                    </div>
-                    <div class="col-md-5">
-                        <label class="form-label fw-semibold">Ghi chú phản hồi cho khách</label>
-                        <input type="text" name="admin_note" class="form-control" maxlength="255"
-                               value="<?= e((string)($returnReq['admin_note'] ?? '')) ?>"
-                               placeholder="Nhập hướng dẫn hoặc lý do phản hồi">
-                    </div>
-                    <div class="col-md-3">
-                        <button class="btn btn-primary w-100">Lưu xử lý</button>
-                    </div>
+            <?php if ($retFinal): ?>
+                <div class="alert alert-secondary mb-0">
+                    <?= $retSt === 'completed'
+                        ? 'Yêu cầu đã hoàn tất. Khách hàng không thể gửi thêm yêu cầu mới cho đơn này.'
+                        : 'Yêu cầu đã bị từ chối. Nếu vẫn còn trong hạn 7 ngày, khách có thể gửi yêu cầu mới.' ?>
                 </div>
-            </form>
+            <?php else: ?>
+                <!-- Xử lý yêu cầu -->
+                <form method="post" id="retActionForm">
+                    <input type="hidden" name="form_action" value="return_status">
+                    <input type="hidden" name="id" value="<?= (int)$order['id'] ?>">
+                    <input type="hidden" name="return_id" value="<?= (int)$returnReq['id'] ?>">
+
+                    <label class="form-label fw-semibold" for="adminNote">
+                        Ghi chú phản hồi cho khách
+                        <span class="text-muted fw-normal">(bắt buộc khi từ chối, khách sẽ nhìn thấy)</span>
+                    </label>
+                    <input type="text" name="admin_note" id="adminNote" class="form-control" maxlength="255"
+                           value="<?= e((string)($returnReq['admin_note'] ?? '')) ?>"
+                           placeholder="Ví dụ: Vui lòng gửi hàng về địa chỉ cửa hàng trong 3 ngày">
+
+                    <div class="ar-actions d-flex flex-wrap gap-2 mt-3">
+                        <?php if ($retSt === 'requested'): ?>
+                            <button type="submit" name="return_status" value="approved" class="btn btn-success">Duyệt yêu cầu</button>
+                        <?php else: ?>
+                            <button type="submit" name="return_status" value="completed" class="btn btn-success">Xác nhận hoàn tất</button>
+                            <button type="submit" name="return_status" value="approved" class="btn btn-outline-secondary">Chỉ lưu ghi chú</button>
+                        <?php endif; ?>
+                        <button type="submit" name="return_status" value="rejected" class="btn btn-outline-danger">Từ chối</button>
+                    </div>
+                </form>
+
+                <script>
+                    (function () {
+                        const form = document.getElementById('retActionForm');
+                        const note = document.getElementById('adminNote');
+                        if (!form || !note) return;
+
+                        form.addEventListener('submit', function (ev) {
+                            const act = ev.submitter ? ev.submitter.value : '';
+                            const hasNote = note.value.trim() !== '';
+                            const startedApproved = <?= $retSt === 'approved' ? 'true' : 'false' ?>;
+
+                            if (act === 'rejected' && !hasNote) {
+                                ev.preventDefault();
+                                note.classList.add('is-invalid');
+                                note.focus();
+                                alert('Vui lòng nhập lý do từ chối để khách hàng biết.');
+                                return;
+                            }
+                            const msg = {
+                                approved:  startedApproved ? '' : 'Duyệt yêu cầu hoàn trả / đổi hàng này?',
+                                completed: 'Xác nhận đã hoàn tất? Sau đó không thể thay đổi nữa.',
+                                rejected:  'Từ chối yêu cầu này? Sau đó không thể thay đổi nữa.'
+                            }[act];
+                            if (msg && !confirm(msg)) ev.preventDefault();
+                        });
+                        note.addEventListener('input', function () { note.classList.remove('is-invalid'); });
+                    })();
+                </script>
+            <?php endif; ?>
         </div>
     </div>
 <?php endif; ?>
@@ -535,28 +780,65 @@ if (!empty($_GET['id'])):
    ==================================================================== */
 else:
 
-    $filter = (string)($_GET['status'] ?? '');
-    $sql    = "SELECT o.*, u.name AS uname FROM orders o JOIN users u ON u.id = o.user_id";
-    $params = [];
+    admin_ensure_returns_table();
 
-    if ($filter !== '' && isset(STATUS[$filter])) {
-        $sql .= " WHERE o.status = ?";
+    $filter = (string)($_GET['status'] ?? '');
+    if ($filter !== '' && !isset(STATUS[$filter])) {
+        $filter = '';
+    }
+    $fRet = ((string)($_GET['ret'] ?? '') === 'pending') ? 'pending' : '';
+
+    $where  = [];
+    $params = [];
+    if ($filter !== '') {
+        $where[]  = 'o.status = ?';
         $params[] = $filter;
     }
-    $sql .= " ORDER BY o.id DESC";
+    if ($fRet === 'pending') {
+        $where[] = "r.status = 'requested'";
+    }
+
+    // Mỗi đơn lấy kèm yêu cầu hoàn trả mới nhất (nếu có)
+    $sql = "SELECT o.*, u.name AS uname,
+                   r.id AS ret_id, r.status AS ret_status, r.type AS ret_type
+            FROM orders o
+            JOIN users u ON u.id = o.user_id
+            LEFT JOIN order_returns r
+                   ON r.id = (SELECT MAX(r2.id) FROM order_returns r2 WHERE r2.order_id = o.id)"
+         . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
+         . " ORDER BY o.id DESC";
 
     $rows = q($sql, $params)->fetchAll();
+
+    // Số yêu cầu đang chờ duyệt (hiện trên nút lọc)
+    $pendingRet = (int)q(
+        "SELECT COUNT(*) FROM order_returns r
+         WHERE r.status = 'requested'
+           AND r.id = (SELECT MAX(r2.id) FROM order_returns r2 WHERE r2.order_id = r.order_id)"
+    )->fetchColumn();
 ?>
+
+<style>
+    .row-ret-pending > td { background-color: #fffbeb !important; }
+    .ret-cell .btn { font-weight: 600; border-radius: 8px; transition: transform .15s ease; }
+    .ret-cell .btn:hover { transform: translateY(-1px); }
+    @media (prefers-reduced-motion: reduce) { .ret-cell .btn { transition: none; } }
+</style>
 
 <h3 class="mb-4">Quản lý đơn hàng</h3>
 
 <!-- Bộ lọc theo trạng thái -->
 <div class="d-flex flex-wrap gap-2 mb-4">
-    <a href="orders.php" class="btn btn-sm <?= $filter === '' ? 'btn-dark' : 'btn-outline-dark' ?>">Tất cả</a>
+    <a href="orders.php" class="btn btn-sm <?= ($filter === '' && $fRet === '') ? 'btn-dark' : 'btn-outline-dark' ?>">Tất cả</a>
     <?php foreach (STATUS as $key => $value): ?>
         <a href="?status=<?= urlencode((string)$key) ?>"
-           class="btn btn-sm <?= $filter === (string)$key ? 'btn-dark' : 'btn-outline-dark' ?>"><?= e((string)$value) ?></a>
+           class="btn btn-sm <?= ($filter === (string)$key && $fRet === '') ? 'btn-dark' : 'btn-outline-dark' ?>"><?= e((string)$value) ?></a>
     <?php endforeach; ?>
+    <a href="?ret=pending"
+       class="btn btn-sm ms-md-2 <?= $fRet === 'pending' ? 'btn-warning' : 'btn-outline-warning text-dark' ?>">
+        Hoàn trả chờ duyệt
+        <span class="badge <?= $pendingRet > 0 ? 'bg-danger' : 'bg-secondary' ?>"><?= $pendingRet ?></span>
+    </a>
 </div>
 
 <div class="card shadow-sm">
@@ -570,16 +852,20 @@ else:
                     <th class="text-end">Tổng tiền</th>
                     <th>Thanh toán</th>
                     <th>Trạng thái</th>
+                    <th>Hoàn trả / Đổi</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (!$rows): ?>
-                    <tr><td colspan="7" class="text-center py-4">Không có đơn hàng nào.</td></tr>
+                    <tr><td colspan="8" class="text-center py-4">Không có đơn hàng nào.</td></tr>
                 <?php endif; ?>
 
-                <?php foreach ($rows as $row): $isPaid = (($row['payment_status'] ?? '') === 'paid'); ?>
-                    <tr>
+                <?php foreach ($rows as $row):
+                    $isPaid = (($row['payment_status'] ?? '') === 'paid');
+                    $rs     = (string)($row['ret_status'] ?? '');
+                ?>
+                    <tr class="<?= $rs === 'requested' ? 'row-ret-pending' : '' ?>">
                         <td class="fw-bold">#<?= (int)$row['id'] ?></td>
                         <td><?= e((string)($row['uname'] ?? '')) ?></td>
                         <td><?= !empty($row['created_at']) ? date('d/m/Y H:i', strtotime((string)$row['created_at'])) : '' ?></td>
@@ -590,6 +876,35 @@ else:
                             </span>
                         </td>
                         <td><?= badge((string)($row['status'] ?? '')) ?></td>
+
+                        <!-- Cột duyệt hoàn trả / đổi hàng -->
+                        <td class="ret-cell">
+                            <?php if ($rs === ''): ?>
+                                <span class="text-muted">—</span>
+                            <?php else: ?>
+                                <div class="mb-1">
+                                    <span class="badge <?= ADMIN_RETURN_STATUS_BADGE[$rs] ?? 'bg-secondary' ?>">
+                                        <?= e(ADMIN_RETURN_STATUS_TEXT[$rs] ?? $rs) ?>
+                                    </span>
+                                    <small class="text-muted ms-1"><?= e(ADMIN_RETURN_TYPE_SHORT[(string)($row['ret_type'] ?? '')] ?? '') ?></small>
+                                </div>
+
+                                <?php if ($rs === 'requested'): ?>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <?= admin_return_quick_form($row, 'approved', 'Duyệt', 'btn-success',
+                                            'Duyệt yêu cầu hoàn trả / đổi hàng của đơn #' . (int)$row['id'] . '?', false, $filter, $fRet) ?>
+                                        <?= admin_return_quick_form($row, 'rejected', 'Từ chối', 'btn-outline-danger',
+                                            'Nhập lý do từ chối (khách hàng sẽ nhìn thấy):', true, $filter, $fRet) ?>
+                                    </div>
+                                <?php elseif ($rs === 'approved'): ?>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <?= admin_return_quick_form($row, 'completed', 'Hoàn tất', 'btn-primary',
+                                            'Xác nhận hoàn tất đơn #' . (int)$row['id'] . '? Sau đó không thể thay đổi nữa.', false, $filter, $fRet) ?>
+                                    </div>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </td>
+
                         <td class="text-end">
                             <a href="?id=<?= (int)$row['id'] ?>" class="btn btn-sm btn-outline-primary">Xem / Cập nhật</a>
                         </td>
@@ -599,6 +914,26 @@ else:
         </table>
     </div>
 </div>
+
+<script>
+    // Nút bấm nhanh trong danh sách: xác nhận hoặc hỏi lý do trước khi gửi
+    document.querySelectorAll('.js-ret-quick').forEach(function (form) {
+        form.addEventListener('submit', function (ev) {
+            if (form.dataset.prompt) {
+                const reason = prompt(form.dataset.prompt);
+                if (reason === null) { ev.preventDefault(); return; }
+                if (reason.trim() === '') {
+                    ev.preventDefault();
+                    alert('Vui lòng nhập lý do từ chối.');
+                    return;
+                }
+                form.querySelector('[name="admin_note"]').value = reason.trim();
+            } else if (form.dataset.confirm && !confirm(form.dataset.confirm)) {
+                ev.preventDefault();
+            }
+        });
+    });
+</script>
 
 <?php
 endif;
