@@ -108,7 +108,7 @@ $cnt = cart_count();
 
                         <li class="nav-item">
                             <a class="nav-link" href="<?= BASE ?>/profile.php">
-                                👤 <?= e(user()['name']) ?>
+                                👤 <?= e(user()['name'] ?? 'Tài khoản') ?>
                             </a>
                         </li>
 
