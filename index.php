@@ -714,26 +714,28 @@ include 'includes/header.php';
         position: relative;
         z-index: 2;
         display: grid;
-        grid-template-columns: minmax(0, 1.62fr) minmax(0, .82fr);
-        align-items: center;
-        gap: clamp(8px, 1.6vw, 22px);
+        grid-template-columns: minmax(0, 1.55fr) minmax(0, .88fr);
+        align-items: stretch;
+        gap: clamp(12px, 2vw, 28px);
         width: 100%;
         height: 100%;
         max-width: 1420px;
-        padding: 4px clamp(52px, 5.5vw, 86px) 4px 0;
+        padding: 0 clamp(56px, 5.5vw, 90px) 0 0;
         text-align: left;
     }
     .ice-3d-showcase {
         position: relative;
         z-index: 3;
         width: 100%;
-        height: min(82vh, 700px);
-        min-height: 380px;
+        height: 100%;
+        min-height: 460px;
+        padding: 0;
+        box-sizing: border-box;
         display: flex;
         align-items: center;
         justify-content: center;
         background: transparent;
-        transform: translate3d(-12%, -3%, 0);
+        transform: none;
         pointer-events: auto;
         contain: layout style;
     }
@@ -761,6 +763,218 @@ include 'includes/header.php';
         padding-left: clamp(2px, .8vw, 10px);
     }
 
+    /* ===== 01 TỔNG QUAN: bệ xoay quanh giày, nhãn nổi, hành trình 7 ngày ===== */
+    .ice-orbit-wrap {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        z-index: 3;
+        pointer-events: none;
+        background: radial-gradient(circle at 50% 54%, rgba(255, 255, 255, .78) 0%, rgba(186, 230, 253, .34) 34%, rgba(186, 230, 253, 0) 62%);
+    }
+    .ice-orbit {
+        grid-area: 1 / 1;
+        width: min(78%, 430px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        border: 1.6px dashed rgba(14, 165, 233, .46);
+        animation: iceSpin 38s linear infinite;
+    }
+    .ice-orbit.o2 {
+        width: min(58%, 320px);
+        border: 1.4px solid rgba(244, 114, 182, .38);
+        border-top-color: rgba(244, 114, 182, .9);
+        border-right-color: transparent;
+        animation: iceSpin 14s linear infinite reverse;
+    }
+    @keyframes iceSpin { to { transform: rotate(360deg); } }
+
+    .ice-sticker {
+        position: absolute;
+        z-index: 6;
+        pointer-events: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px 8px 9px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, .9);
+        border: 1px solid rgba(255, 255, 255, .98);
+        box-shadow: 0 10px 24px rgba(14, 116, 144, .16);
+        font-size: .84rem;
+        font-weight: 850;
+        color: #0f172a;
+        white-space: nowrap;
+        animation: iceBob 4.2s ease-in-out infinite alternate;
+    }
+    .ice-sticker i {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-style: normal;
+        font-size: .78rem;
+        font-weight: 900;
+        color: #fff;
+        background: linear-gradient(145deg, #0ea5e9, #0369a1);
+    }
+    .ice-sticker.s1 { left: 3%; bottom: 17%; }
+    .ice-sticker.s2 { right: 4%; top: 17%; animation-delay: -1.8s; }
+    .ice-sticker.s2 i { background: linear-gradient(145deg, #f472b6, #db2777); }
+    .ice-sticker.s3 { right: 9%; bottom: 13%; animation-delay: -.9s; }
+    .ice-sticker.s3 i { background: linear-gradient(145deg, #a3e635, #4d7c0f); }
+    @keyframes iceBob {
+        from { transform: translate3d(0, 0, 0); }
+        to { transform: translate3d(0, -7px, 0); }
+    }
+    .ice-drag-hint {
+        position: absolute;
+        left: 50%;
+        bottom: 3%;
+        transform: translateX(-50%);
+        z-index: 6;
+        pointer-events: none;
+        padding: 6px 16px;
+        border-radius: 999px;
+        background: rgba(13, 27, 52, .86);
+        color: #fff;
+        font-size: .74rem;
+        font-weight: 800;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .ice-daytrack {
+        width: 100%;
+        max-width: 500px;
+        margin-top: 16px;
+        padding: 12px 16px 12px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, .66);
+        border: 1px solid rgba(255, 255, 255, .96);
+        box-shadow: 0 10px 24px rgba(14, 116, 144, .1);
+        text-align: left;
+    }
+    .ice-daytrack-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+        font-size: .74rem;
+        font-weight: 900;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+        color: #0f4c5c;
+    }
+    .ice-daytrack-head b {
+        color: #0369a1;
+        font-weight: 900;
+    }
+    .ice-daytrack-dots {
+        display: flex;
+        align-items: flex-start;
+    }
+    .ice-day-dot {
+        flex: 1;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        font-size: .64rem;
+        font-weight: 800;
+        letter-spacing: .04em;
+        color: #64748b;
+        text-transform: uppercase;
+    }
+    .ice-day-dot + .ice-day-dot::before {
+        content: "";
+        position: absolute;
+        top: 12px;
+        left: -50%;
+        width: 100%;
+        height: 2.5px;
+        border-radius: 3px;
+        background: #7dd3fc;
+        z-index: 0;
+    }
+    .ice-day-dot i {
+        position: relative;
+        z-index: 1;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-style: normal;
+        font-size: .76rem;
+        font-weight: 900;
+        background: #fff;
+        color: #0369a1;
+        border: 2px solid #7dd3fc;
+    }
+    .ice-day-dot.is-used i {
+        background: #e2e8f0;
+        border-color: #cbd5e1;
+        color: #64748b;
+    }
+    .ice-day-dot.is-used + .ice-day-dot::before { background: #cbd5e1; }
+    .ice-day-dot.is-now { color: #3f6212; }
+    .ice-day-dot.is-now i {
+        background: #a3e635;
+        border-color: #fff;
+        color: #1a2e05;
+        box-shadow: 0 0 0 3px rgba(163, 230, 53, .4), 0 0 14px rgba(163, 230, 53, .75);
+        animation: iceNowPulse 1.8s ease-in-out infinite;
+    }
+    .ice-day-dot.is-off { color: #94a3b8; }
+    .ice-day-dot.is-off i {
+        background: #f1f5f9;
+        border-color: #e2e8f0;
+        color: #94a3b8;
+    }
+    .ice-day-dot.is-off::before { background: #e2e8f0 !important; }
+    @keyframes iceNowPulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.12); }
+    }
+    .ice-hero-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+    }
+    .ice-hero-chips span {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 13px 6px 7px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, .86);
+        border: 1px solid rgba(125, 211, 252, .6);
+        font-size: .8rem;
+        font-weight: 800;
+        color: #0f4c5c;
+    }
+    .ice-hero-chips span::before {
+        content: "✓";
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #84cc16;
+        color: #fff;
+        font-size: .66rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     /* Stagger mượt từng phần tử con khi cảnh xuất hiện */
     .ice-scene .ice-stagger {
         opacity: 0;
@@ -781,22 +995,106 @@ include 'includes/header.php';
     .ice-scene.is-active .ice-stagger:nth-child(4) { transition-delay: .11s; }
 
     .ice-hero-word {
-        font-size: clamp(2rem, 4.4vw, 3.6rem);
+        position: relative;
+        display: inline-block;
+        white-space: nowrap;
+        font-size: clamp(2.2rem, 5.2vw, 4.4rem);
         font-weight: 950;
         line-height: 1;
-        letter-spacing: -.035em;
+        letter-spacing: -.04em;
         text-transform: uppercase;
-        color: rgba(255, 255, 255, .96);
-        text-shadow: 0 10px 26px rgba(14, 116, 144, .22);
-        margin-bottom: 12px;
+        color: #0f2a43;
+        margin-bottom: 14px;
+        top: -70px;
         user-select: none;
     }
+    /* Điểm neo tàng hình đặt ngay trước chữ C của CARE (rộng 0, nằm ở mép trên dòng chữ) để tag móc vào chữ C */
+    .ice-care-anchor {
+        position: relative;
+        display: inline-block;
+        width: 0;
+        height: 0;
+        vertical-align: top;
+    }
+    /* tag giày treo lơ lửng đung đưa bên dưới chữ C của CARE */
+    .ice-care-tag {
+        /* Điểm quấn dây nằm trên nét cong phía DƯỚI của chữ C, tag thõng xuống dưới chữ; chỉnh --tag-x / --tag-y nếu muốn dịch vị trí quấn */
+        --tag-x: .37em;  /* khoảng cách từ mép trái chữ C vào trong (tăng số = dịch sang phải) */
+        --tag-y: .79em;  /* khoảng cách từ mép trên dòng chữ xuống nét cong dưới của chữ C (tăng số = tag xuống thấp hơn) */
+        position: absolute;
+        left: calc(var(--tag-x) - 23px);
+        top: calc(var(--tag-y) - 9px);
+        width: 46px;
+        height: 84px;
+        z-index: 5;
+        pointer-events: none;
+        transform-origin: 50% 11%;
+        animation: iceTagSwing 2.2s ease-in-out infinite alternate;
+        filter: drop-shadow(0 8px 10px rgba(15, 42, 67, .22));
+    }
+    .ice-care-tag svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        overflow: visible;
+    }
+    @keyframes iceTagSwing {
+        0% { transform: rotate(-15deg); }
+        50% { transform: rotate(3deg) translateY(2px); }
+        100% { transform: rotate(15deg); }
+    }
+    .ice-hero-seven,
+    .ice-hero-days,
+    .ice-hero-care {
+        display: inline-block;
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-size: 260% 100%;
+        animation: iceWordSheen 3.6s linear infinite;
+    }
+    /* chữ giữ đúng màu gốc, chỉ có vệt sáng lướt ngang qua */
     .ice-hero-seven {
-        color: #f472b6;
+        background-image: linear-gradient(105deg, #f472b6 0%, #f472b6 40%, #ffe4f1 50%, #f472b6 60%, #f472b6 100%);
+        filter: drop-shadow(0 8px 16px rgba(244, 114, 182, .38));
+        transform-origin: 50% 70%;
+        animation: iceWordSheen 3.6s linear infinite, iceSevenPop 2.6s cubic-bezier(.34, 1.56, .64, 1) infinite;
+    }
+    .ice-hero-days {
+        background-image: linear-gradient(105deg, #0f2a43 0%, #0f2a43 40%, #6f93b5 50%, #0f2a43 60%, #0f2a43 100%);
+        filter: drop-shadow(0 8px 16px rgba(15, 42, 67, .2));
+        animation-delay: .35s;
     }
     .ice-hero-care {
-        color: #fb923c;
-        text-shadow: 0 6px 20px rgba(251, 146, 60, .28);
+        background-image: linear-gradient(105deg, #fb923c 0%, #fb923c 40%, #ffe0bf 50%, #fb923c 60%, #fb923c 100%);
+        filter: drop-shadow(0 8px 16px rgba(251, 146, 60, .4));
+        animation-delay: .7s;
+    }
+    @keyframes iceWordSheen {
+        0% { background-position: 100% 0; }
+        100% { background-position: 0% 0; }
+    }
+    @keyframes iceSevenPop {
+        0%, 62%, 100% { transform: scale(1) rotate(0deg); }
+        72% { transform: scale(1.16) rotate(-6deg); }
+        84% { transform: scale(.97) rotate(2deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ice-care-tag,
+        .ice-hero-seven,
+        .ice-hero-days,
+        .ice-hero-care {
+            animation: none !important;
+        }
+        .ice-hero-seven,
+        .ice-hero-days,
+        .ice-hero-care {
+            -webkit-text-fill-color: currentColor;
+            background: none;
+        }
+        .ice-hero-seven { color: #f472b6; }
+        .ice-hero-days { color: #0f2a43; }
+        .ice-hero-care { color: #fb923c; }
     }
 
     .ice-modal-meta {
@@ -931,7 +1229,7 @@ include 'includes/header.php';
         max-width: 500px;
     }
 
-    /* Cảnh 2: Quyền lợi khách hàng to rõ, kéo nhẹ lên trên và 4 mốc lớn dễ đọc */
+    /* ===== 02 QUYỀN LỢI: hành trình 4 mốc nối liền nhau, to rõ dễ đọc ===== */
     .ice-scene[data-scene-panel="1"] {
         justify-content: flex-start;
         padding-top: clamp(14px, 3.2vh, 38px);
@@ -951,51 +1249,118 @@ include 'includes/header.php';
     .ice-scene[data-scene-panel="1"] .ice-modal-title {
         font-size: clamp(1.62rem, 2.85vw, 2.48rem);
         max-width: 980px;
-        margin-bottom: 18px;
+        margin-bottom: 8px;
     }
     .ice-cards-grid {
+        position: relative;
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 18px;
         width: 100%;
         max-width: 1160px;
-        margin-top: 6px;
+        margin-top: 38px;
+    }
+    /* đường nối giữa 4 mốc + chấm sáng chạy dọc hành trình */
+    .ice-cards-grid::before {
+        content: "";
+        position: absolute;
+        top: -1.5px;
+        left: calc(12.5% - 6.75px);
+        right: calc(12.5% - 6.75px);
+        height: 3px;
+        border-radius: 3px;
+        background: repeating-linear-gradient(90deg, #38bdf8 0 9px, transparent 9px 16px);
+        background-size: 16px 3px;
+        animation: iceLineFlow 1s linear infinite;
+        z-index: 2;
+    }
+    .ice-cards-grid::after {
+        content: "";
+        position: absolute;
+        top: -5.5px;
+        left: calc(12.5% - 6.75px);
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: #a3e635;
+        box-shadow: 0 0 0 4px rgba(163, 230, 53, .3), 0 0 14px rgba(163, 230, 53, .9);
+        z-index: 3;
+        opacity: 0;
+        animation: iceTravel 3.6s cubic-bezier(.45, 0, .55, 1) infinite;
+    }
+    @keyframes iceLineFlow { to { background-position: 16px 0; } }
+    @keyframes iceTravel {
+        0% { left: calc(12.5% - 6.75px); opacity: 0; }
+        10% { opacity: 1; }
+        90% { opacity: 1; }
+        100% { left: calc(87.5% + 6.75px - 11px); opacity: 0; }
     }
     .ice-showcase-card {
-        min-height: 215px;
-        border-radius: 26px;
-        padding: 24px 20px;
-        text-align: left;
-        background: rgba(255, 255, 255, .9);
+        position: relative;
+        min-height: 178px;
+        border-radius: 24px;
+        padding: 40px 18px 20px;
+        text-align: center;
+        background: rgba(255, 255, 255, .93);
         border: 1.5px solid rgba(255, 255, 255, .98);
         box-shadow: 0 14px 32px rgba(14, 116, 144, .12);
         display: flex;
         flex-direction: column;
+        align-items: center;
         justify-content: flex-start;
-        transition: transform .3s cubic-bezier(.22, 1, .36, 1), box-shadow .3s ease;
+        transition: box-shadow .3s ease, border-color .3s ease;
     }
     .ice-showcase-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 20px 38px rgba(14, 116, 144, .18);
+        border-color: #7dd3fc;
+        box-shadow: 0 20px 38px rgba(14, 116, 144, .2);
+    }
+    .ice-step-node {
+        position: absolute;
+        top: -27px;
+        left: 50%;
+        margin-left: -27px;
+        z-index: 4;
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        background: linear-gradient(145deg, #0ea5e9, #0369a1);
+        border: 3px solid #ffffff;
+        box-shadow: 0 8px 20px rgba(3, 105, 161, .35);
+    }
+    .ice-showcase-card:nth-child(2) .ice-step-node { background: linear-gradient(145deg, #22d3ee, #0e7490); }
+    .ice-showcase-card:nth-child(3) .ice-step-node { background: linear-gradient(145deg, #818cf8, #4338ca); }
+    .ice-showcase-card:nth-child(4) .ice-step-node { background: linear-gradient(145deg, #a3e635, #4d7c0f); }
+    .ice-step-node svg {
+        width: 24px;
+        height: 24px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
     }
     .ice-card-tag {
         display: inline-block;
-        align-self: flex-start;
-        font-size: .84rem;
+        align-self: center;
+        font-size: .8rem;
         font-weight: 900;
         letter-spacing: .08em;
         text-transform: uppercase;
-        padding: 6px 14px;
+        padding: 5px 13px;
         border-radius: 999px;
         background: #dbeafe;
         color: #0369a1;
-        margin-bottom: 14px;
+        margin-bottom: 12px;
     }
     .ice-showcase-card h6 {
         font-size: 1.2rem;
         font-weight: 900;
         color: #0f172a;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
         line-height: 1.3;
     }
     .ice-showcase-card p {
@@ -1003,10 +1368,41 @@ include 'includes/header.php';
         font-weight: 500;
         color: #1e293b;
         margin: 0;
-        line-height: 1.55;
+        line-height: 1.5;
+    }
+    .ice-benefit-strip {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 20px;
+    }
+    .ice-benefit-strip span {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 16px 7px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, .9);
+        border: 1px solid rgba(125, 211, 252, .65);
+        font-size: .92rem;
+        font-weight: 800;
+        color: #0f4c5c;
+    }
+    .ice-benefit-strip span::before {
+        content: "✓";
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #84cc16;
+        color: #fff;
+        font-size: .72rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
-    /* Cảnh 3: Bảng ĐIỀU KIỆN ÁP DỤNG to rộng, chữ to rõ */
+    /* ===== 03 ĐIỀU KIỆN: đối chiếu "Được áp dụng" / "Chưa áp dụng" + 3 bước thực hiện ===== */
     .ice-scene[data-scene-panel="2"] {
         padding-right: clamp(32px, 5.5vw, 96px);
     }
@@ -1022,43 +1418,90 @@ include 'includes/header.php';
     .ice-scene[data-scene-panel="2"] .ice-modal-title {
         font-size: clamp(1.65rem, 2.9vw, 2.5rem);
         max-width: 1020px;
-        margin-bottom: 18px;
+        margin-bottom: 16px;
     }
     .ice-spotlight-row {
         display: grid;
-        grid-template-columns: minmax(0, 1.48fr) minmax(0, .95fr);
-        gap: 24px;
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, .95fr);
+        gap: 22px;
         width: 100%;
         max-width: 1180px;
-        margin-top: 8px;
+        margin-top: 4px;
         align-items: stretch;
     }
     .ice-checklist-box {
-        min-height: 290px;
         border-radius: 28px;
-        padding: 30px 32px;
+        padding: 22px;
         background: rgba(255, 255, 255, .92);
         border: 1.5px solid rgba(255, 255, 255, .98);
         text-align: left;
         box-shadow: 0 16px 34px rgba(14, 116, 144, .11);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        align-items: stretch;
+    }
+    .ice-cond-group {
+        border-radius: 20px;
+        padding: 18px 18px 14px;
+        border: 1.5px solid transparent;
+    }
+    .ice-cond-group.is-yes {
+        background: linear-gradient(160deg, #f7fee7 0%, #ecfccb 100%);
+        border-color: rgba(132, 204, 22, .5);
+    }
+    .ice-cond-group.is-no {
+        background: linear-gradient(160deg, #fff7f7 0%, #fee2e2 100%);
+        border-color: rgba(248, 113, 113, .45);
+    }
+    .ice-cond-head {
         display: flex;
         align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+        font-size: .92rem;
+        font-weight: 900;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+    .ice-cond-group.is-yes .ice-cond-head { color: #3f6212; }
+    .ice-cond-group.is-no .ice-cond-head { color: #991b1b; }
+    .ice-cond-ico {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        flex-shrink: 0;
+    }
+    .ice-cond-group.is-yes .ice-cond-ico { background: #65a30d; box-shadow: 0 6px 14px rgba(101, 163, 13, .35); }
+    .ice-cond-group.is-no .ice-cond-ico { background: #dc2626; box-shadow: 0 6px 14px rgba(220, 38, 38, .3); }
+    .ice-cond-ico svg {
+        width: 16px;
+        height: 16px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
     }
     .ice-checklist-box ul {
         list-style: none;
         padding: 0;
         margin: 0;
         display: grid;
-        gap: 16px;
+        gap: 10px;
         width: 100%;
     }
     .ice-checklist-box li {
-        font-size: clamp(1.06rem, 1.35vw, 1.24rem);
+        font-size: clamp(1rem, 1.25vw, 1.14rem);
         font-weight: 600;
         color: #0f172a;
-        line-height: 1.55;
-        padding-bottom: 14px;
-        border-bottom: 1px dashed rgba(14, 165, 233, .3);
+        line-height: 1.45;
+        padding-bottom: 10px;
+        border-bottom: 1px dashed rgba(15, 23, 42, .16);
     }
     .ice-checklist-box li:last-child {
         border-bottom: none;
@@ -1066,15 +1509,15 @@ include 'includes/header.php';
     }
 
     .ice-float-card {
-        min-height: 290px;
         border-radius: 28px;
-        padding: 30px 28px;
+        padding: 22px 24px;
         background: linear-gradient(160deg, rgba(255, 255, 255, .96) 0%, rgba(224, 242, 254, .92) 100%);
         border: 1.5px solid rgba(255, 255, 255, .98);
         box-shadow: 0 18px 36px rgba(14, 116, 144, .15);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
+        gap: 12px;
         text-align: left;
         transform: translateZ(0);
         will-change: transform;
@@ -1111,6 +1554,48 @@ include 'includes/header.php';
         font-size: clamp(1rem, 1.2vw, 1.12rem) !important;
         line-height: 1.5;
     }
+    .ice-seg-bar {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 5px;
+    }
+    .ice-seg-bar span {
+        height: 9px;
+        border-radius: 6px;
+        background: #7dd3fc;
+    }
+    .ice-seg-bar span.is-used { background: #cbd5e1; }
+    .ice-seg-bar span.is-now { background: #84cc16; box-shadow: 0 0 10px rgba(132, 204, 22, .7); }
+    .ice-seg-bar span.is-off { background: #e2e8f0; }
+    .ice-steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 8px;
+    }
+    .ice-steps li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: clamp(.96rem, 1.15vw, 1.06rem);
+        font-weight: 600;
+        color: #0f172a;
+        line-height: 1.35;
+    }
+    .ice-steps li b {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: .8rem;
+        font-weight: 900;
+        color: #fff;
+        background: linear-gradient(145deg, #0ea5e9, #0369a1);
+    }
     .ice-float-price {
         display: inline-block;
         padding: 9px 18px;
@@ -1121,7 +1606,7 @@ include 'includes/header.php';
         font-size: clamp(1.04rem, 1.25vw, 1.18rem);
         box-shadow: 0 6px 16px rgba(14, 116, 144, .14);
         align-self: flex-start;
-        margin-top: 16px;
+        margin-top: 2px;
     }
 
     /* Thanh chân khung full màn hình */
@@ -1143,6 +1628,32 @@ include 'includes/header.php';
         border-radius: 16px;
     }
 
+    /* Khung 3D phủ kín nửa trái (từ mép trên tới mép dưới) để giày không bị cắt khi xoay */
+    @media (min-width: 992px) {
+        .ice-stage-viewport {
+            overflow: visible;
+            contain: layout style;
+        }
+        .ice-3d-showcase {
+            contain: none;
+        }
+        /* Giữ hình vẽ nền nằm đúng phạm vi như trước */
+        .ice-blueprint-layer,
+        .ice-benefits-blueprint,
+        .ice-terms-blueprint {
+            clip-path: inset(clamp(18px, 2.6vw, 34px) clamp(20px, 3.6vw, 52px));
+        }
+        model-viewer.ice-shoe-viewer {
+            position: absolute;
+            width: auto;
+            height: auto;
+            left: calc(-1 * clamp(12px, 2vw, 28px));
+            right: calc(-1 * clamp(12px, 2vw, 28px));
+            top: calc(-1 * clamp(18px, 2.6vw, 34px) - 80px);
+            bottom: calc(-1 * clamp(18px, 2.6vw, 34px));
+        }
+    }
+
     @media (max-width: 991.98px) {
         .ice-scene-hero-split {
             grid-template-columns: 1fr;
@@ -1151,8 +1662,9 @@ include 'includes/header.php';
             text-align: center;
         }
         .ice-3d-showcase {
-            height: min(50vh, 400px);
-            min-height: 260px;
+            height: min(46vh, 360px);
+            min-height: 240px;
+            padding: 8px;
             transform: none;
         }
         .ice-hero-content {
@@ -1171,6 +1683,11 @@ include 'includes/header.php';
         .ice-hero-content .ice-modal-desc {
             margin: 0 auto;
         }
+        .ice-hero-word {
+            top: -22px;
+            margin-bottom: 56px; /* chừa chỗ cho tag treo dưới chữ C */
+        }
+        .ice-hero-chips { justify-content: center; }
         .ice-scene[data-scene-panel="1"],
         .ice-scene[data-scene-panel="2"] {
             justify-content: center;
@@ -1179,6 +1696,11 @@ include 'includes/header.php';
         }
         .ice-cards-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            row-gap: 44px;
+        }
+        .ice-cards-grid::before,
+        .ice-cards-grid::after {
+            display: none;
         }
         .ice-spotlight-row {
             grid-template-columns: 1fr;
@@ -1191,6 +1713,10 @@ include 'includes/header.php';
         .ice-cards-grid {
             grid-template-columns: 1fr;
         }
+        .ice-checklist-box {
+            grid-template-columns: 1fr;
+        }
+        .ice-sticker { display: none; }
         .ice-stage-bottom {
             justify-content: center;
         }
@@ -1209,10 +1735,591 @@ include 'includes/header.php';
         .ice-modal-cta-inline,
         .ice-scene-rail-fill,
         .ice-return-wave,
-        .ice-return-wave-pill {
+        .ice-return-wave-pill,
+        .ice-orbit,
+        .ice-sticker,
+        .ice-day-dot.is-now i,
+        .ice-cards-grid::before,
+        .ice-cards-grid::after {
             animation: none !important;
             transition: none !important;
         }
+    }
+</style>
+
+<style>
+    /* ----- Bỏ viền đen quanh ô Đổi trả 7 ngày ----- */
+    .perk-return-trigger,
+    .perk-return-trigger:focus,
+    .perk-return-trigger:focus-visible {
+        outline: none !important;
+    }
+
+    /* ----- 3 ô cam kết theo chủ đề giày ----- */
+    .perks.perk-shoe {
+        --pk: #f97316;
+        --pk-soft: #ffedd5;
+        --pk-delay: 0s;
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 1.5px solid color-mix(in srgb, var(--pk) 38%, transparent) !important;
+        background:
+            radial-gradient(150px 110px at var(--mx, 50%) var(--my, -30%), color-mix(in srgb, var(--pk) 22%, transparent), transparent 72%),
+            linear-gradient(155deg, #ffffff 30%, var(--pk-soft) 120%) !important;
+        box-shadow: 0 10px 24px color-mix(in srgb, var(--pk) 13%, transparent);
+        transition: transform .3s cubic-bezier(.22, 1, .36, 1), box-shadow .3s ease, border-color .3s ease;
+    }
+    .perks.perk-shoe--ship { --pk: #f97316; --pk-soft: #ffedd5; }
+    .perks.perk-shoe--real { --pk: #10b981; --pk-soft: #d1fae5; --pk-delay: .8s; }
+    .perks.perk-shoe--pay  { --pk: #6366f1; --pk-soft: #e0e7ff; --pk-delay: 2.4s; }
+    .perks.perk-shoe:hover {
+        transform: translateY(-4px) scale(1.015);
+        border-color: var(--pk) !important;
+        box-shadow: 0 18px 32px color-mix(in srgb, var(--pk) 24%, transparent);
+    }
+    /* lưới bản vẽ mờ phía sau */
+    .perk-shoe::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+            linear-gradient(color-mix(in srgb, var(--pk) 14%, transparent) 1px, transparent 1px),
+            linear-gradient(90deg, color-mix(in srgb, var(--pk) 14%, transparent) 1px, transparent 1px);
+        background-size: 18px 18px;
+        -webkit-mask-image: radial-gradient(ellipse at center, transparent 30%, #000 100%);
+        mask-image: radial-gradient(ellipse at center, transparent 30%, #000 100%);
+    }
+    /* vệt sáng lướt qua */
+    .perk-shoe::after {
+        content: "";
+        position: absolute;
+        top: -25%;
+        left: -80%;
+        width: 45%;
+        height: 150%;
+        pointer-events: none;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .8), transparent);
+        transform: skewX(-20deg);
+        animation: iceSheenGlide 4.8s cubic-bezier(.22, 1, .36, 1) var(--pk-delay) infinite;
+    }
+    .perk-scene {
+        display: block;
+        width: 100%;
+        max-width: 184px;
+        height: 50px;
+        margin: 0 auto 4px;
+        overflow: visible;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .perk-shoe b { font-size: 1.02rem; font-weight: 850; color: #0f172a; }
+    .perk-hl { color: var(--pk); }
+    .perk-scene .pk-box { transform-box: fill-box; transform-origin: center; }
+
+    /* Giao hàng: giày đang chạy */
+    .pk-run { animation: pkRun .42s ease-in-out infinite alternate; }
+    .pk-speed { stroke-dasharray: 16 32; animation: pkSpeed .7s linear infinite; }
+    .pk-road { stroke-dasharray: 10 8; animation: pkRoad .8s linear infinite; }
+    .pk-dust { animation: pkDust .84s ease-out infinite; }
+    .perk-shoe:hover .pk-speed { animation-duration: .35s; }
+    .perk-shoe:hover .pk-road { animation-duration: .4s; }
+    @keyframes pkRun { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(-3px) rotate(-4deg); } }
+    @keyframes pkSpeed { from { stroke-dashoffset: 48; } to { stroke-dashoffset: 0; } }
+    @keyframes pkRoad { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 36; } }
+    @keyframes pkDust { from { opacity: .9; transform: translate(0, 0) scale(.6); } to { opacity: 0; transform: translate(-16px, -5px) scale(1.5); } }
+
+    /* Chính hãng: quét kiểm định + con dấu */
+    .pk-beam { animation: pkBeam 1.9s ease-in-out infinite alternate; }
+    .pk-ring { animation: pkSpin 9s linear infinite; }
+    .pk-check { stroke-dasharray: 24; animation: pkCheck 2.8s ease infinite; }
+    .perk-shoe:hover .pk-ring { animation-duration: 2.5s; }
+    .perk-shoe:hover .pk-beam { animation-duration: .9s; }
+    @keyframes pkBeam { from { transform: translateX(0); } to { transform: translateX(72px); } }
+    @keyframes pkSpin { to { transform: rotate(360deg); } }
+    @keyframes pkCheck { 0% { stroke-dashoffset: 24; } 30%, 100% { stroke-dashoffset: 0; } }
+
+    /* Thanh toán: thẻ, đồng xu, mác giá */
+    .pk-tag { transform-origin: 14px 14px; animation: pkSwing 1.8s ease-in-out infinite alternate; }
+    .pk-card { animation: pkCard 2.2s ease-in-out infinite; }
+    .pk-coin { animation: pkCoin 2.4s linear infinite; }
+    .pk-wave { animation: pkWave 1.4s ease-in-out infinite; }
+    .pk-wave.w2 { animation-delay: .22s; }
+    .perk-shoe:hover .pk-coin { animation-duration: .9s; }
+    @keyframes pkSwing { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+    @keyframes pkCard { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-6px, -2px); } }
+    @keyframes pkCoin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.12); } }
+    @keyframes pkWave { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+
+    @media (prefers-reduced-motion: reduce) {
+        .perks.perk-shoe, .perk-shoe::after, .perk-scene * {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* =====================================================
+       ĐỔI TRẢ 7 NGÀY: hiệu ứng bản vẽ kỹ thuật cao cấp
+       ===================================================== */
+    @property --bp-ang {
+        syntax: '<angle>';
+        inherits: false;
+        initial-value: 0deg;
+    }
+
+    .perk-return-trigger {
+        --mx: 50%;
+        --my: -60%;
+        border: 1.5px solid transparent !important;
+        background:
+            /* quầng sáng theo chuột */
+            radial-gradient(170px 120px at var(--mx) var(--my), rgba(14, 165, 233, .24), transparent 72%) padding-box,
+            /* lưới giấy kẻ ly */
+            linear-gradient(rgba(2, 132, 199, .09) 1px, transparent 1px) 0 0 / 16px 16px padding-box,
+            linear-gradient(90deg, rgba(2, 132, 199, .09) 1px, transparent 1px) 0 0 / 16px 16px padding-box,
+            /* nền băng cũ */
+            linear-gradient(155deg, #f8fdff 0%, #e0f7fa 58%, #ccf2f8 100%) padding-box,
+            /* viền tia sáng chạy quanh */
+            conic-gradient(from var(--bp-ang),
+                rgba(14, 165, 233, .28) 0deg,
+                rgba(14, 165, 233, .28) 240deg,
+                #38bdf8 305deg,
+                #ffffff 338deg,
+                rgba(14, 165, 233, .28) 360deg) border-box;
+        animation:
+            icePerkPulse 3s cubic-bezier(.22, 1, .36, 1) infinite,
+            bpBorderSpin 5s linear infinite;
+    }
+    .perk-return-trigger:hover {
+        border-color: transparent !important;
+        animation-duration: 3s, 2.2s;
+    }
+    @keyframes bpBorderSpin { to { --bp-ang: 360deg; } }
+
+    /* Dấu góc căn lề + nhãn mã bản vẽ */
+    .perk-return-trigger::before {
+        content: "DWG-07 · REV.A";
+        position: absolute;
+        inset: 7px;
+        z-index: 1;
+        pointer-events: none;
+        padding: 3px 7px;
+        text-align: left;
+        font: 700 8px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        letter-spacing: .16em;
+        color: rgba(2, 132, 199, .72);
+        background:
+            linear-gradient(#0284c7, #0284c7) left top / 14px 1.5px no-repeat,
+            linear-gradient(#0284c7, #0284c7) left top / 1.5px 14px no-repeat,
+            linear-gradient(#0284c7, #0284c7) right top / 14px 1.5px no-repeat,
+            linear-gradient(#0284c7, #0284c7) right top / 1.5px 14px no-repeat,
+            linear-gradient(#0284c7, #0284c7) left bottom / 14px 1.5px no-repeat,
+            linear-gradient(#0284c7, #0284c7) left bottom / 1.5px 14px no-repeat,
+            linear-gradient(#0284c7, #0284c7) right bottom / 14px 1.5px no-repeat,
+            linear-gradient(#0284c7, #0284c7) right bottom / 1.5px 14px no-repeat;
+        opacity: .85;
+        transition: inset .35s cubic-bezier(.22, 1, .36, 1), opacity .3s ease;
+        animation: bpMarks 3.6s ease-in-out infinite;
+    }
+    .perk-return-trigger:hover::before {
+        inset: 4px;
+        opacity: 1;
+    }
+    @keyframes bpMarks {
+        0%, 100% { opacity: .6; }
+        50% { opacity: 1; }
+    }
+
+    /* Nét bản vẽ: đường kích thước chạy như đang vẽ */
+    .perk-return-blueprint line {
+        stroke-dasharray: 6 5;
+        animation: bpFlow 2.4s linear infinite;
+    }
+    .perk-return-blueprint path:nth-of-type(3) {
+        stroke-dasharray: 5 3;
+        animation: bpFlowRect 2s linear infinite;
+    }
+    @keyframes bpFlow { to { stroke-dashoffset: -22; } }
+    @keyframes bpFlowRect { to { stroke-dashoffset: -16; } }
+
+    /* Đường viền đôi giày tự vẽ ra rồi xóa đi liên tục */
+    .perk-return-blueprint path:nth-of-type(1) {
+        stroke: #0369a1;
+        stroke-dasharray: 600 600;
+        animation: bpDrawShoe 5.2s cubic-bezier(.65, 0, .35, 1) infinite;
+    }
+    .perk-return-blueprint path:nth-of-type(2) {
+        stroke-dasharray: 80 80;
+        animation: bpDrawSole 5.2s cubic-bezier(.65, 0, .35, 1) infinite;
+    }
+    @keyframes bpDrawShoe {
+        0%   { stroke-dashoffset: 600; }
+        42%  { stroke-dashoffset: 0; }
+        82%  { stroke-dashoffset: 0; }
+        100% { stroke-dashoffset: -600; }
+    }
+    @keyframes bpDrawSole {
+        0%, 30% { stroke-dashoffset: 80; }
+        50%     { stroke-dashoffset: 0; }
+        82%     { stroke-dashoffset: 0; }
+        100%    { stroke-dashoffset: -80; }
+    }
+
+    /* Thước đo chiều dài nhấp nháy theo nhịp */
+    .perk-return-blueprint path:nth-of-type(4) {
+        animation: bpRuler 2.6s ease-in-out infinite;
+    }
+    @keyframes bpRuler {
+        0%, 100% { opacity: .55; }
+        50% { opacity: 1; }
+    }
+
+    /* Hover: toàn bộ bản vẽ "tỉnh" lên */
+    .perk-return-trigger:hover .perk-return-blueprint { opacity: 1; }
+    .perk-return-trigger:hover .perk-return-blueprint line { animation-duration: 1.1s; }
+    .perk-return-trigger:hover .perk-return-blueprint path:nth-of-type(3) { animation-duration: 1s; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .perk-return-trigger::before,
+        .perk-return-blueprint *,
+        .perk-return-trigger {
+            animation: none !important;
+        }
+        .perk-return-blueprint path:nth-of-type(1),
+        .perk-return-blueprint path:nth-of-type(2) {
+            stroke-dashoffset: 0 !important;
+        }
+    }
+</style>
+
+<style>
+    /* =====================================================
+       CHUYỂN CẢNH 01 ↔ 02 ↔ 03: liên kết, mượt, có chiều sâu
+       ===================================================== */
+
+    /* Cảnh: trượt + thu phóng + mờ nhẹ, cảnh mới vào hơi trễ để nối tiếp cảnh cũ */
+    .ice-scene {
+        transform: translate3d(0, 80px, 0) scale(.955);
+        filter: blur(7px);
+        transition:
+            transform .85s cubic-bezier(.22, 1, .36, 1),
+            opacity .5s cubic-bezier(.4, 0, .2, 1),
+            filter .7s cubic-bezier(.22, 1, .36, 1);
+    }
+    .ice-scene.is-above {
+        transform: translate3d(0, -80px, 0) scale(.955);
+    }
+    .ice-scene.is-active {
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: none;
+        transition-delay: .14s, .14s, .14s;
+    }
+
+    /* Các phần tử con xuất hiện lần lượt, theo đúng chiều lăn */
+    .ice-scene .ice-stagger {
+        transform: translate3d(0, 34px, 0);
+        transition:
+            transform .85s cubic-bezier(.22, 1, .36, 1),
+            opacity .6s ease;
+    }
+    .ice-scene.is-above .ice-stagger {
+        transform: translate3d(0, -34px, 0);
+    }
+    .ice-scene.is-active .ice-stagger {
+        transform: translate3d(0, 0, 0);
+    }
+    .ice-scene.is-active .ice-stagger:nth-child(1) { transition-delay: .22s; }
+    .ice-scene.is-active .ice-stagger:nth-child(2) { transition-delay: .30s; }
+    .ice-scene.is-active .ice-stagger:nth-child(3) { transition-delay: .38s; }
+    .ice-scene.is-active .ice-stagger:nth-child(4) { transition-delay: .46s; }
+    .ice-scene.is-active .ice-stagger:nth-child(5) { transition-delay: .54s; }
+    .ice-scene.is-active .ice-stagger:nth-child(6) { transition-delay: .62s; }
+
+    /* Đôi giày 3D bay vào từ bên trái */
+    .ice-scene .ice-3d-showcase.ice-stagger {
+        transform: translate3d(-64px, 34px, 0) scale(.92);
+    }
+    .ice-scene.is-above .ice-3d-showcase.ice-stagger {
+        transform: translate3d(-64px, -34px, 0) scale(.92);
+    }
+    .ice-scene.is-active .ice-3d-showcase.ice-stagger {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    /* Các thẻ con (mốc quyền lợi, nhóm điều kiện, bước thực hiện, dải lợi ích) nảy lên nối tiếp */
+    .ice-scene .ice-showcase-card,
+    .ice-scene .ice-cond-group,
+    .ice-scene .ice-steps li,
+    .ice-scene .ice-benefit-strip span {
+        opacity: 0;
+        transform: translate3d(0, 46px, 0) scale(.94);
+        transition:
+            transform .8s cubic-bezier(.22, 1, .36, 1) var(--d, 0s),
+            opacity .55s ease var(--d, 0s),
+            box-shadow .3s ease,
+            border-color .3s ease;
+    }
+    .ice-scene.is-above .ice-showcase-card,
+    .ice-scene.is-above .ice-cond-group,
+    .ice-scene.is-above .ice-steps li,
+    .ice-scene.is-above .ice-benefit-strip span {
+        transform: translate3d(0, -46px, 0) scale(.94);
+    }
+    .ice-scene.is-active .ice-showcase-card,
+    .ice-scene.is-active .ice-cond-group,
+    .ice-scene.is-active .ice-steps li,
+    .ice-scene.is-active .ice-benefit-strip span {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    .ice-scene.is-active .ice-showcase-card:nth-child(1) { --d: .50s; }
+    .ice-scene.is-active .ice-showcase-card:nth-child(2) { --d: .60s; }
+    .ice-scene.is-active .ice-showcase-card:nth-child(3) { --d: .70s; }
+    .ice-scene.is-active .ice-showcase-card:nth-child(4) { --d: .80s; }
+    .ice-scene.is-active .ice-cond-group:nth-child(1)    { --d: .50s; }
+    .ice-scene.is-active .ice-cond-group:nth-child(2)    { --d: .62s; }
+    .ice-scene.is-active .ice-steps li:nth-child(1)      { --d: .60s; }
+    .ice-scene.is-active .ice-steps li:nth-child(2)      { --d: .70s; }
+    .ice-scene.is-active .ice-steps li:nth-child(3)      { --d: .80s; }
+    .ice-scene.is-active .ice-benefit-strip span:nth-child(1) { --d: .70s; }
+    .ice-scene.is-active .ice-benefit-strip span:nth-child(2) { --d: .80s; }
+    .ice-scene.is-active .ice-benefit-strip span:nth-child(3) { --d: .90s; }
+
+    /* Nút tròn từng mốc "bật" ra có độ nảy */
+    .ice-scene .ice-step-node {
+        transform: scale(.3);
+        transition: transform .7s cubic-bezier(.34, 1.56, .64, 1) calc(var(--d, 0s) + .15s);
+    }
+    .ice-scene.is-active .ice-step-node {
+        transform: scale(1);
+    }
+
+    /* Đường nối giữa 4 mốc tự vẽ ra từ trái sang phải */
+    .ice-scene .ice-cards-grid::before {
+        transform: scaleX(0);
+        transform-origin: left center;
+        transition: transform .9s cubic-bezier(.22, 1, .36, 1);
+    }
+    .ice-scene.is-active .ice-cards-grid::before {
+        transform: scaleX(1);
+        transition-delay: .5s;
+    }
+
+    /* Bản vẽ nền trượt lệch tốc độ với nội dung -> hiệu ứng chiều sâu (parallax) */
+    .ice-blueprint-layer,
+    .ice-benefits-blueprint,
+    .ice-terms-blueprint {
+        transform: translate3d(0, 120px, 0) scale(1.08);
+        transition: transform 1.1s cubic-bezier(.22, 1, .36, 1);
+        will-change: transform;
+    }
+    .ice-scene.is-above .ice-blueprint-layer,
+    .ice-scene.is-above .ice-benefits-blueprint,
+    .ice-scene.is-above .ice-terms-blueprint {
+        transform: translate3d(0, -120px, 0) scale(1.08);
+    }
+    .ice-scene.is-active .ice-blueprint-layer,
+    .ice-scene.is-active .ice-benefits-blueprint,
+    .ice-scene.is-active .ice-terms-blueprint {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ice-scene,
+        .ice-scene .ice-stagger,
+        .ice-scene .ice-showcase-card,
+        .ice-scene .ice-cond-group,
+        .ice-scene .ice-steps li,
+        .ice-scene .ice-benefit-strip span,
+        .ice-scene .ice-step-node,
+        .ice-scene .ice-cards-grid::before,
+        .ice-blueprint-layer,
+        .ice-benefits-blueprint,
+        .ice-terms-blueprint {
+            transition: none !important;
+            filter: none !important;
+        }
+    }
+</style>
+
+<style>
+    /* =====================================================
+       THANH ĐIỀU HƯỚNG DỌC BÊN PHẢI: rõ ràng, đẹp, dễ bấm
+       ===================================================== */
+    .ice-scene-tabs {
+        width: 58px;
+        height: min(58vh, 420px);
+        min-height: 300px;
+        padding: 30px 0;
+        background: linear-gradient(180deg, rgba(255, 255, 255, .92) 0%, rgba(240, 249, 255, .88) 100%);
+        border: 1.5px solid rgba(255, 255, 255, .98);
+        box-shadow:
+            0 16px 38px rgba(14, 116, 144, .22),
+            0 0 0 1px rgba(125, 211, 252, .55),
+            inset 0 1px 0 #ffffff;
+        backdrop-filter: blur(16px) saturate(140%);
+        -webkit-backdrop-filter: blur(16px) saturate(140%);
+    }
+
+    /* Rãnh nền + phần đã đi qua dày và rõ */
+    .ice-scene-tabs::before {
+        top: 30px;
+        bottom: 30px;
+        width: 5px;
+        background: rgba(125, 211, 252, .45);
+        box-shadow: inset 0 1px 2px rgba(14, 116, 144, .18);
+    }
+    .ice-scene-rail-track {
+        top: 30px;
+        bottom: 30px;
+        width: 5px;
+    }
+    .ice-scene-rail-fill {
+        background: linear-gradient(180deg, #38bdf8 0%, #22d3ee 35%, #84cc16 100%);
+        box-shadow: 0 0 12px rgba(56, 189, 248, .75), 0 0 6px rgba(132, 204, 22, .6);
+        transition: height .85s cubic-bezier(.22, 1, .36, 1);
+    }
+    .ice-scene-rail-top,
+    .ice-scene-rail-bottom {
+        display: none;
+    }
+
+    /* Nút mốc: to, tròn, có số thứ tự rõ ràng */
+    .ice-scene-btn {
+        width: 36px;
+        height: 36px;
+    }
+    .ice-scene-btn-node {
+        width: 34px;
+        height: 34px;
+        background: #ffffff;
+        border: 2px solid #bae6fd;
+        color: #0369a1;
+        box-shadow: 0 4px 12px rgba(14, 116, 144, .16);
+        transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), background .35s ease, border-color .35s ease, color .35s ease, box-shadow .35s ease;
+    }
+    .ice-scene-btn-node svg {
+        width: 17px;
+        height: 17px;
+        stroke-width: 2;
+    }
+    .ice-scene-btn:hover .ice-scene-btn-node {
+        transform: scale(1.1);
+        border-color: #38bdf8;
+    }
+    .ice-scene-btn.is-passed .ice-scene-btn-node {
+        background: #ecfccb;
+        border-color: #84cc16;
+        color: #3f6212;
+    }
+    .ice-scene-btn.is-active .ice-scene-btn-node {
+        transform: scale(1.18);
+        background: linear-gradient(145deg, #0ea5e9, #0369a1);
+        border-color: #ffffff;
+        color: #ffffff;
+        box-shadow: 0 0 0 4px rgba(56, 189, 248, .4), 0 8px 18px rgba(3, 105, 161, .4);
+    }
+
+    /* Nhãn tên cảnh luôn hiện, dễ đọc */
+    .ice-scene-btn-label {
+        right: calc(100% + 14px);
+        padding: 7px 14px;
+        font-size: .82rem;
+        font-weight: 700;
+        letter-spacing: .02em;
+        color: #1e3a4c;
+        background: rgba(255, 255, 255, .94);
+        border: 1px solid rgba(125, 211, 252, .7);
+        box-shadow: 0 6px 16px rgba(14, 116, 144, .14);
+        transition: background .35s ease, color .35s ease, border-color .35s ease, transform .5s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease;
+    }
+    .ice-scene-btn:hover .ice-scene-btn-label {
+        border-color: #38bdf8;
+        transform: translateY(-50%) translateX(-3px);
+    }
+    .ice-scene-btn.is-active .ice-scene-btn-label {
+        background: #0d1b34;
+        color: #ffffff;
+        font-weight: 800;
+        border-color: #0d1b34;
+        transform: translateY(-50%) translateX(-4px);
+        box-shadow: 0 8px 20px rgba(13, 27, 52, .32);
+    }
+
+    /* Mỗi lần chuyển cảnh: vòng sáng lan ra từ mốc đang chọn */
+    .ice-scene-btn.is-active .ice-scene-btn-node::after {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        border-radius: 50%;
+        border: 2px solid rgba(56, 189, 248, .8);
+        animation: iceNodeRing 1.1s cubic-bezier(.22, 1, .36, 1) 1 both;
+        pointer-events: none;
+    }
+    .ice-scene-btn-node { position: relative; }
+    @keyframes iceNodeRing {
+        0% { transform: scale(1); opacity: .9; }
+        100% { transform: scale(1.9); opacity: 0; }
+    }
+    .ice-scene-tabs.is-pulse .ice-scene-rail-fill {
+        animation: iceRailGlow 1s ease-out 1;
+    }
+    @keyframes iceRailGlow {
+        0% { box-shadow: 0 0 22px 6px rgba(56, 189, 248, .95); }
+        100% { box-shadow: 0 0 12px rgba(56, 189, 248, .75), 0 0 6px rgba(132, 204, 22, .6); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ice-scene-btn.is-active .ice-scene-btn-node::after,
+        .ice-scene-tabs.is-pulse .ice-scene-rail-fill {
+            animation: none !important;
+        }
+    }
+</style>
+
+<style>
+    /* ----- Thanh bên phải gọn, cân đối: nhãn chỉ hiện khi rê chuột, không che nội dung ----- */
+    .ice-scene-tabs {
+        width: 52px;
+        height: min(50vh, 340px);
+        min-height: 260px;
+        padding: 26px 0;
+        right: clamp(18px, 2.2vw, 36px);
+    }
+    .ice-scene-tabs::before,
+    .ice-scene-rail-track {
+        top: 26px;
+        bottom: 26px;
+    }
+    .ice-scene-btn-label {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translateY(-50%) translateX(10px);
+    }
+    .ice-scene-btn:hover .ice-scene-btn-label,
+    .ice-scene-btn:focus-visible .ice-scene-btn-label {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(-50%) translateX(0);
+    }
+    .ice-scene-btn.is-active .ice-scene-btn-label {
+        transform: translateY(-50%) translateX(10px);
+    }
+    .ice-scene-btn.is-active:hover .ice-scene-btn-label,
+    .ice-scene-btn.is-active:focus-visible .ice-scene-btn-label {
+        transform: translateY(-50%) translateX(0);
+    }
+    /* Nút đóng thẳng hàng với thanh phía dưới */
+    .ice-modal-close {
+        right: calc(clamp(18px, 2.2vw, 36px) + 5px);
     }
 </style>
 
@@ -1276,12 +2383,24 @@ include 'includes/header.php';
     <?php endif; ?>
 
     <?php /* ================= Ô CAM KẾT ================= */ ?>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="perkSneaker" viewBox="0 0 68 36">
+            <path d="M5 26 C4 19 6 11 10 8 C13 6 16 9 20 10 C24 14 28 13 32 9 L36 8 C41 15 49 18 56 19 C62 20 65 23 65 26 Z" style="fill:var(--pk)"/>
+            <path d="M4 26 H65 C66 31 62 33 57 33 H11 C6 33 4 31 4 26 Z" fill="#fff" stroke="#0f172a" stroke-width="1.6"/>
+            <path d="M5 26 C4 19 6 11 10 8 C13 6 16 9 20 10 C24 14 28 13 32 9 L36 8 C41 15 49 18 56 19 C62 20 65 23 65 26" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M31 12 L36 17 M35 10 L41 16 M28 14 L33 18" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M6 18 C13 18 17 21 18 26 M52 18.5 C49 20 48 23 49 26 M18 26 C27 20 38 23 46 19" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M12 33 V30 M22 33 V30 M32 33 V30 M42 33 V30 M52 33 V30" stroke="#0f172a" stroke-width="1.1"/>
+        </symbol>
+    </svg>
+
     <div class="row g-3 mb-4 text-center">
         <?php foreach ($perks as $idx => $perk):
             $isReturnPerk = ($idx === 2);
+            $perkTheme = [0 => ['ship', 'nhanh'], 1 => ['real', '100%'], 3 => ['pay', 'linh hoạt']][$idx] ?? null;
         ?>
             <div class="col-6 col-md-3">
-                <div class="perks h-100 <?= $isReturnPerk ? 'perk-return-trigger' : '' ?>"
+                <div class="perks h-100 <?= $isReturnPerk ? 'perk-return-trigger' : 'perk-shoe perk-shoe--' . $perkTheme[0] ?>"
                      <?php if ($isReturnPerk): ?>
                          id="perkReturn7Days"
                          role="button"
@@ -1307,14 +2426,506 @@ include 'includes/header.php';
                         <div class="perk-return-main">Đổi Trả <span class="perk-return-seven">7</span> Ngày</div>
                         <div class="perk-return-sub">đã có Shoe<span class="perk-return-care">Care</span></div>
                     <?php else: ?>
-                        <div class="ic"><?= $perk[0] ?></div>
-                        <b><?= $perk[1] ?></b>
+                        <?php if ($idx === 0): ?>
+                            <svg class="perk-scene" viewBox="0 0 160 46" aria-hidden="true">
+                                <path class="pk-speed" d="M50 14 H6" stroke="#f97316" stroke-width="2.4"/>
+                                <path class="pk-speed" d="M46 23 H18" stroke="#fb923c" stroke-width="2.4" style="animation-delay:-.25s"/>
+                                <path class="pk-speed" d="M50 32 H10" stroke="#fdba74" stroke-width="2.4" style="animation-delay:-.45s"/>
+                                <circle class="pk-dust pk-box" cx="55" cy="39" r="3" fill="#fdba74"/>
+                                <circle class="pk-dust pk-box" cx="62" cy="40" r="2" fill="#fed7aa" style="animation-delay:-.4s"/>
+                                <g class="pk-run pk-box"><use href="#perkSneaker" x="56" y="3" width="70" height="37"/></g>
+                                <path class="pk-road" d="M4 44 H156" stroke="#94a3b8" stroke-width="2"/>
+                            </svg>
+                        <?php elseif ($idx === 1): ?>
+                            <svg class="perk-scene" viewBox="0 0 160 46" aria-hidden="true">
+                                <use href="#perkSneaker" x="22" y="4" width="72" height="38"/>
+                                <path d="M18 11 V3 H27 M89 3 H98 V11 M98 36 V44 H89 M27 44 H18 V36" stroke="#059669" stroke-width="2"/>
+                                <g class="pk-beam">
+                                    <rect x="21" y="5" width="6" height="37" rx="3" fill="#34d399" opacity=".3"/>
+                                    <path d="M24 4 V43" stroke="#10b981" stroke-width="2"/>
+                                </g>
+                                <circle class="pk-ring pk-box" cx="129" cy="23" r="20" stroke="#10b981" stroke-width="2" stroke-dasharray="4 3.85"/>
+                                <circle cx="129" cy="23" r="15" fill="#10b981"/>
+                                <path class="pk-check" d="M121 23 L127 29 L138 17" stroke="#fff" stroke-width="3.6"/>
+                            </svg>
+                        <?php else: ?>
+                            <svg class="perk-scene" viewBox="0 0 160 46" aria-hidden="true">
+                                <use href="#perkSneaker" x="14" y="6" width="66" height="35"/>
+                                <g class="pk-tag">
+                                    <path d="M14 14 L10 22" stroke="#475569" stroke-width="1.2"/>
+                                    <path d="M5 24 L10 20 L15 24 V36 H5 Z" fill="#facc15" stroke="#0f172a" stroke-width="1.3"/>
+                                    <circle cx="10" cy="24.5" r="1.3" fill="#fff"/>
+                                </g>
+                                <path class="pk-wave" d="M84 18 Q88 23 84 28" stroke="#6366f1" stroke-width="2"/>
+                                <path class="pk-wave w2" d="M89 14 Q96 23 89 32" stroke="#6366f1" stroke-width="2"/>
+                                <g class="pk-card">
+                                    <rect x="103" y="6" width="48" height="31" rx="5" fill="#4f46e5"/>
+                                    <path d="M103 14 H151" stroke="#1e1b4b" stroke-width="5" stroke-linecap="butt"/>
+                                    <rect x="109" y="23" width="10" height="7" rx="1.5" fill="#fde68a"/>
+                                    <path d="M124 30 H144" stroke="#c7d2fe" stroke-width="2"/>
+                                </g>
+                                <g class="pk-coin pk-box">
+                                    <circle cx="148" cy="35" r="9" fill="#fbbf24" stroke="#b45309" stroke-width="1.6"/>
+                                    <text x="148" y="39" text-anchor="middle" font-size="11" font-weight="800" fill="#78350f">₫</text>
+                                </g>
+                            </svg>
+                        <?php endif; ?>
+                        <b><?= str_replace($perkTheme[1], '<span class="perk-hl">' . $perkTheme[1] . '</span>', $perk[1]) ?></b>
                         <div class="small text-muted"><?= $perk[2] ?></div>
                     <?php endif; ?>
                 </div>
             </div>
         <?php endforeach; ?>
     </div>
+
+    <script>
+        // Quầng sáng chạy theo chuột trên 3 ô cam kết
+        document.querySelectorAll('.perk-shoe').forEach(function (el) {
+            el.addEventListener('pointermove', function (e) {
+                const r = el.getBoundingClientRect();
+                el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+                el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+            });
+            el.addEventListener('pointerleave', function () {
+                el.style.removeProperty('--mx');
+                el.style.removeProperty('--my');
+            });
+        });
+    </script>
+
+    <script>
+        // Quầng sáng bản vẽ chạy theo chuột trên ô Đổi trả 7 ngày
+        (function () {
+            var el = document.getElementById('perkReturn7Days');
+            if (!el) return;
+            el.addEventListener('pointermove', function (e) {
+                var r = el.getBoundingClientRect();
+                el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+                el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+            });
+            el.addEventListener('pointerleave', function () {
+                el.style.removeProperty('--mx');
+                el.style.removeProperty('--my');
+            });
+        })();
+    </script>
+
+    <script>
+        // Hiệu ứng "hố đen" v2: bấm Đổi trả 7 ngày -> hút 3 ô nhỏ + banner lớn vào ô này, rồi mở khung.
+        // Khi đóng khung -> ô Đổi trả "nhả" tất cả về đúng vị trí cũ. Chỉ dùng transform/opacity để chạy mượt.
+        (function () {
+            var trigger = document.getElementById('perkReturn7Days');
+            if (!trigger) return;
+
+            var hitbox = trigger.querySelector('.perk-return-hitbox');
+            var hero = document.getElementById('heroSlider');
+            var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // Giữ chỗ thanh cuộn để trang không bị giật ngang khi khung bật/tắt cuộn trang
+            var st = document.createElement('style');
+            st.textContent =
+                'html{scrollbar-gutter:stable}' +
+                '.bp-pause,.bp-pause::before,.bp-pause::after,.bp-pause *{animation-play-state:paused!important}';
+            document.head.appendChild(st);
+
+            var bypass = false, busy = false, sucked = false;
+            var anims = [], held = [], modal = null, observer = null;
+
+            function openModal() {
+                bypass = true;
+                (hitbox || trigger).click();
+                bypass = false;
+            }
+            function center(el) {
+                var r = el.getBoundingClientRect();
+                return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+            }
+            function cancelAll() {
+                anims.forEach(function (a) { try { a.cancel(); } catch (_) {} });
+                anims = [];
+            }
+
+            // Danh sách thứ bị hút: banner lớn trước, rồi 3 ô nhỏ
+            function collect() {
+                var list = [];
+                if (hero) list.push({ el: hero, big: true, col: '#a5f3fc' });
+                Array.prototype.forEach.call(document.querySelectorAll('.perk-shoe'), function (c) {
+                    list.push({ el: c, big: false, col: getComputedStyle(c).getPropertyValue('--pk').trim() || '#38bdf8' });
+                });
+                return list;
+            }
+
+            function prep(list) {
+                trigger.style.zIndex = '5';
+                trigger.classList.add('bp-pause');
+                list.forEach(function (t) {
+                    var el = t.el;
+                    if (getComputedStyle(el).position === 'static') { el.style.position = 'relative'; el.dataset.bpPos = '1'; }
+                    el.style.zIndex = t.big ? '2' : '3';
+                    el.style.willChange = 'transform, opacity';
+                    el.style.pointerEvents = 'none';
+                    el.classList.add('bp-pause');
+                });
+                try {
+                    var inst = window.bootstrap && hero && window.bootstrap.Carousel.getInstance(hero);
+                    if (inst) inst.pause();
+                } catch (_) {}
+            }
+            function unprep(list) {
+                trigger.style.zIndex = '';
+                trigger.classList.remove('bp-pause');
+                list.forEach(function (t) {
+                    var el = t.el;
+                    el.style.zIndex = '';
+                    el.style.willChange = '';
+                    el.style.pointerEvents = '';
+                    if (el.dataset.bpPos) { el.style.position = ''; delete el.dataset.bpPos; }
+                    el.classList.remove('bp-pause');
+                });
+                try {
+                    var inst = window.bootstrap && hero && window.bootstrap.Carousel.getInstance(hero);
+                    if (inst) inst.cycle();
+                } catch (_) {}
+            }
+
+            // Đường đi xoáy: hút vào = tăng tốc dần, nhả ra = bung nhanh rồi giảm tốc êm khi về chỗ
+            function frames(c, tc, o, release) {
+                var dx = tc.x - c.x, dy = tc.y - c.y;
+                var dir = dx < 0 ? 1 : -1, steps = 36, f = [];
+                for (var k = 0; k <= steps; k++) {
+                    var t = k / steps;
+                    var e = release ? Math.pow(1 - t, 2.2) : Math.pow(t, 2.2);
+                    if (o.genie) {
+                        var gsx = 1 - 0.97 * Math.pow(e, 0.6);
+                        var gsy = 1 - 0.97 * e;
+                        var gop;
+                        if (release) {
+                            gsy += 0.03 * Math.sin(Math.PI * (1 - e)) * (1 - e);
+                            gop = Math.min(1, (1 - e) * 5);
+                        } else {
+                            gop = e < 0.85 ? 1 : Math.max(0, 1 - (e - 0.85) / 0.15);
+                        }
+                        f.push({
+                            offset: t,
+                            transform: 'translate3d(' + (dx * e).toFixed(1) + 'px,' + (dy * e).toFixed(1) + 'px,0) scale(' + gsx.toFixed(3) + ',' + gsy.toFixed(3) + ')',
+                            opacity: gop
+                        });
+                        continue;
+                    }
+                    var sw = Math.sin(Math.PI * e) * o.swirl * dir;
+                    var x = dx * e - dy * sw, y = dy * e + dx * sw;
+                    var rot = dir * o.rot * e;
+                    var sc = 1 - 0.97 * e;
+                    var op;
+                    if (release) {
+                        sc += 0.05 * Math.sin(Math.PI * (1 - e)) * (1 - e);
+                        op = Math.min(1, (1 - e) * 5);
+                    } else {
+                        op = e < 0.8 ? 1 : Math.max(0, 1 - (e - 0.8) / 0.2);
+                    }
+                    f.push({
+                        offset: t,
+                        transform: 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + rot.toFixed(1) + 'deg) scale(' + sc.toFixed(3) + ')',
+                        opacity: op
+                    });
+                }
+                return f;
+            }
+
+            function opts(t, i, release) {
+                if (t.big) {
+                    return release
+                        ? { genie: true, dur: 1000, delay: 380 }
+                        : { genie: true, dur: 1000, delay: 0 };
+                }
+                var n = i - (hero ? 1 : 0);
+                return release
+                    ? { rot: 460, swirl: 0.34, dur: 780, delay: 100 + n * 80 }
+                    : { rot: 460, swirl: 0.34, dur: 820, delay: 140 + n * 90 };
+            }
+
+            // Hạt sáng bay vào / bay ra từ tâm ô Đổi trả
+            function burst(list, tc, release) {
+                var cv = document.createElement('canvas');
+                cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1500';
+                var dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+                var W = window.innerWidth, H = window.innerHeight;
+                cv.width = W * dpr; cv.height = H * dpr;
+                document.body.appendChild(cv);
+                var ctx = cv.getContext('2d');
+                if (!ctx) { cv.remove(); return; }
+                ctx.scale(dpr, dpr);
+
+                var ps = [], maxEnd = 0;
+                list.forEach(function (t, i) {
+                    var r = t.el.getBoundingClientRect();
+                    var o = opts(t, i, release);
+                    var cnt = t.big ? 26 : 32;
+                    for (var k = 0; k < cnt; k++) {
+                        var p = {
+                            x0: r.left + Math.random() * r.width,
+                            y0: r.top + (t.big ? r.height * (0.55 + Math.random() * 0.45) : Math.random() * r.height),
+                            delay: o.delay + Math.random() * 200,
+                            dur: 450 + Math.random() * 260,
+                            amp: (t.big ? 0.05 + Math.random() * 0.12 : 0.15 + Math.random() * 0.45) * (Math.random() < 0.5 ? -1 : 1),
+                            col: t.col,
+                            w: 1 + Math.random() * 1.6
+                        };
+                        maxEnd = Math.max(maxEnd, p.delay + p.dur);
+                        ps.push(p);
+                    }
+                });
+                maxEnd += 60;
+
+                function at(p, e) {
+                    var dx = tc.x - p.x0, dy = tc.y - p.y0;
+                    var sw = Math.sin(Math.PI * e) * p.amp;
+                    return { x: p.x0 + dx * e - dy * sw, y: p.y0 + dy * e + dx * sw };
+                }
+
+                var t0 = performance.now();
+                (function frame(now) {
+                    var el = now - t0;
+                    ctx.clearRect(0, 0, W, H);
+                    ctx.globalCompositeOperation = 'lighter';
+
+                    var g = release ? Math.max(0, 1 - el / maxEnd) : Math.min(1, el / maxEnd);
+                    var rad = 26 + 110 * g;
+                    var grad = ctx.createRadialGradient(tc.x, tc.y, 0, tc.x, tc.y, rad);
+                    grad.addColorStop(0, 'rgba(186,230,253,' + (0.5 * g).toFixed(3) + ')');
+                    grad.addColorStop(1, 'rgba(56,189,248,0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath(); ctx.arc(tc.x, tc.y, rad, 0, Math.PI * 2); ctx.fill();
+
+                    ctx.lineCap = 'round';
+                    for (var i = 0; i < ps.length; i++) {
+                        var p = ps[i];
+                        var tt = (el - p.delay) / p.dur;
+                        if (tt <= 0 || tt >= 1) continue;
+                        var e = release ? (1 - tt) * (1 - tt) : tt * tt;
+                        var head = at(p, e);
+                        var tail = at(p, release ? Math.min(1, e + 0.16) : Math.max(0, e - 0.16));
+                        ctx.globalAlpha = release ? Math.min(1, tt * 6) * (1 - tt * tt * 0.9) : Math.min(1, tt * 3) * (1 - tt * 0.35);
+                        ctx.strokeStyle = p.col;
+                        ctx.lineWidth = p.w;
+                        ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath(); ctx.arc(head.x, head.y, p.w * 0.8, 0, Math.PI * 2); ctx.fill();
+                    }
+                    ctx.globalAlpha = 1;
+
+                    if (el < maxEnd) requestAnimationFrame(frame); else cv.remove();
+                })(t0);
+            }
+
+            function shockwave(tc, color, delay) {
+                var ring = document.createElement('div');
+                ring.style.cssText = 'position:fixed;z-index:1500;pointer-events:none;border-radius:50%;width:44px;height:44px;opacity:0;will-change:transform,opacity;'
+                    + 'left:' + (tc.x - 22) + 'px;top:' + (tc.y - 22) + 'px;border:2px solid ' + color + ';box-shadow:0 0 18px ' + color;
+                document.body.appendChild(ring);
+                var a = ring.animate([
+                    { transform: 'scale(.3)', opacity: 0.95 },
+                    { transform: 'scale(9)', opacity: 0 }
+                ], { duration: 760, delay: delay, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' });
+                a.onfinish = function () { ring.remove(); };
+            }
+
+            // ---------- LỐC XOÁY quanh ô Đổi trả ----------
+            function spiral(arms, r0, r1, turns, colors) {
+                var c = 230, out = '<svg viewBox="0 0 460 460" width="460" height="460" style="position:absolute;left:0;top:0;overflow:visible" fill="none" stroke-linecap="round">';
+                for (var a = 0; a < arms; a++) {
+                    for (var j = 0; j < 4; j++) {
+                        var d = '';
+                        for (var i = 0; i <= 18; i++) {
+                            var u = (j * 18 + i) / 72;
+                            var th = a * 2 * Math.PI / arms + u * turns * 2 * Math.PI;
+                            var r = r0 * Math.pow(r1 / r0, u);
+                            d += (i ? 'L' : 'M') + (c + r * Math.cos(th)).toFixed(1) + ' ' + (c + r * Math.sin(th)).toFixed(1);
+                        }
+                        out += '<path d="' + d + '" stroke="' + colors[a % colors.length] + '" stroke-width="' + (2.8 - j * 0.6).toFixed(1) + '" opacity="' + (0.95 - j * 0.24).toFixed(2) + '"/>';
+                    }
+                }
+                return out + '</svg>';
+            }
+
+            function vortex(tc, release) {
+                var box = document.createElement('div');
+                box.style.cssText = 'position:fixed;z-index:1400;pointer-events:none;width:460px;height:460px;opacity:0;will-change:transform,opacity;'
+                    + 'left:' + (tc.x - 230) + 'px;top:' + (tc.y - 230) + 'px';
+                var layer = 'position:absolute;left:0;top:0;width:460px;height:460px;will-change:transform;';
+                var html = '<div style="position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(14,165,233,0) 0,rgba(14,165,233,0) 14%,rgba(56,189,248,.22) 36%,rgba(56,189,248,0) 70%)"></div>'
+                    + '<div class="vA" style="' + layer + '">' + spiral(5, 46, 214, 1.1, ['#38bdf8', '#e0f2fe', '#f472b6', '#7dd3fc', '#ffffff']) + '</div>'
+                    + '<div class="vB" style="' + layer + '">' + spiral(4, 40, 150, 0.9, ['#bae6fd', '#38bdf8', '#fb923c', '#ffffff']) + '</div>';
+                for (var i = 0; i < 3; i++) {
+                    html += '<div class="vR" style="position:absolute;left:30px;top:30px;width:400px;height:400px;border-radius:50%;opacity:0;will-change:transform,opacity;'
+                        + 'border:2px solid rgba(125,211,252,.75);box-shadow:0 0 14px rgba(56,189,248,.5)"></div>';
+                }
+                box.innerHTML = html;
+                document.body.appendChild(box);
+
+                var A = box.querySelector('.vA'), B = box.querySelector('.vB');
+                var rings = box.querySelectorAll('.vR');
+                var life;
+
+                if (!release) {
+                    life = 1500;
+                    box.animate([
+                        { opacity: 0, transform: 'scale(.45)' },
+                        { opacity: 1, transform: 'scale(1)', offset: .35 },
+                        { opacity: 1, transform: 'scale(1)', offset: .77 },
+                        { opacity: 0, transform: 'scale(.15)' }
+                    ], { duration: life, easing: 'cubic-bezier(.3,0,.5,1)', fill: 'both' });
+                    A.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(1260deg)' }], { duration: life, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'both' });
+                    B.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(1900deg)' }], { duration: life, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'both' });
+                    Array.prototype.forEach.call(rings, function (r, i) {
+                        r.animate([
+                            { opacity: 0, transform: 'scale(1.15)' },
+                            { opacity: .85, transform: 'scale(.8)', offset: .3 },
+                            { opacity: 0, transform: 'scale(.18)' }
+                        ], { duration: 750, delay: i * 200, iterations: 2, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
+                    });
+                } else {
+                    life = 1000;
+                    box.animate([
+                        { opacity: 0, transform: 'scale(.2)' },
+                        { opacity: 1, transform: 'scale(.9)', offset: .25 },
+                        { opacity: 0, transform: 'scale(1.35)' }
+                    ], { duration: life, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' });
+                    A.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-900deg)' }], { duration: life, easing: 'cubic-bezier(.1,.6,.3,1)', fill: 'both' });
+                    B.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-1400deg)' }], { duration: life, easing: 'cubic-bezier(.1,.6,.3,1)', fill: 'both' });
+                    Array.prototype.forEach.call(rings, function (r, i) {
+                        r.animate([
+                            { opacity: .85, transform: 'scale(.25)' },
+                            { opacity: 0, transform: 'scale(1.25)' }
+                        ], { duration: 700, delay: 80 + i * 130, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' });
+                    });
+                }
+                setTimeout(function () { box.remove(); }, life + 100);
+            }
+
+            // ---------- HÚT VÀO ----------
+            function suck() {
+                var list = collect();
+                var tc = center(trigger);
+                prep(list);
+                held = list;
+
+                anims.push(trigger.animate([
+                    { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(56,189,248,0)' },
+                    { transform: 'scale(.975)', boxShadow: '0 0 46px 12px rgba(56,189,248,.55)' }
+                ], { duration: 1100, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }));
+
+                list.forEach(function (t, i) {
+                    var o = opts(t, i, false);
+                    anims.push(t.el.animate(frames(center(t.el), tc, o, false), {
+                        duration: o.dur, delay: o.delay, easing: 'linear', fill: 'both'
+                    }));
+                });
+                burst(list, tc, false);
+                vortex(tc, false);
+
+                // Hút xong: ô Đổi trả giãn nở + sóng xung kích, rồi mới mở khung (đợi 2 khung hình cho nhẹ)
+                setTimeout(function () {
+                    anims.push(trigger.animate([
+                        { transform: 'scale(.975)', boxShadow: '0 0 46px 12px rgba(56,189,248,.55)' },
+                        { transform: 'scale(1.1)', boxShadow: '0 0 70px 26px rgba(125,211,252,.7)', offset: .35 },
+                        { transform: 'scale(.99)', boxShadow: '0 0 30px 8px rgba(56,189,248,.35)', offset: .7 },
+                        { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(56,189,248,0)' }
+                    ], { duration: 560, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }));
+                    shockwave(tc, 'rgba(56,189,248,.9)', 0);
+                    shockwave(tc, 'rgba(244,114,182,.8)', 110);
+
+                    requestAnimationFrame(function () {
+                        requestAnimationFrame(function () {
+                            openModal();
+                            sucked = true;
+                            busy = false;
+                            // Phòng khi khung không mở được thì trả mọi thứ về chỗ cũ
+                            setTimeout(function () {
+                                if (sucked && modal && !modal.classList.contains('is-open')) release();
+                            }, 800);
+                        });
+                    });
+                }, 1160);
+            }
+
+            // ---------- NHẢ RA ----------
+            function release() {
+                if (!sucked) return;
+                sucked = false;
+                busy = true;
+
+                cancelAll();                       // về vị trí gốc để đo chính xác
+                var list = held;
+                var tc = center(trigger);
+                trigger.style.zIndex = '5';
+
+                list.forEach(function (t, i) {
+                    var o = opts(t, i, true);
+                    anims.push(t.el.animate(frames(center(t.el), tc, o, true), {
+                        duration: o.dur, delay: o.delay, easing: 'linear', fill: 'both'
+                    }));
+                });
+                burst(list, tc, true);
+                vortex(tc, true);
+
+                // Ô Đổi trả hít vào rồi bung ra
+                anims.push(trigger.animate([
+                    { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(56,189,248,0)' },
+                    { transform: 'scale(.93)', boxShadow: '0 0 34px 8px rgba(56,189,248,.5)', offset: .2 },
+                    { transform: 'scale(1.1)', boxShadow: '0 0 70px 26px rgba(125,211,252,.7)', offset: .42 },
+                    { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(56,189,248,0)' }
+                ], { duration: 640, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }));
+                shockwave(tc, 'rgba(56,189,248,.9)', 140);
+                shockwave(tc, 'rgba(244,114,182,.8)', 250);
+
+                setTimeout(function () {
+                    cancelAll();
+                    unprep(list);
+                    held = [];
+                    busy = false;
+                }, 1450);
+            }
+
+            function watchModal() {
+                modal = document.getElementById('return7DaysModal');
+                if (!modal || observer) return;
+                observer = new MutationObserver(function () {
+                    if (sucked && !modal.classList.contains('is-open')) release();
+                });
+                observer.observe(modal, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            function start(e) {
+                if (bypass || reduce) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (busy || sucked) return;
+                busy = true;
+                watchModal();
+                suck();
+            }
+
+            trigger.addEventListener('click', start, true);
+            trigger.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') start(e);
+            }, true);
+        })();
+    </script>
+
+    <?php
+    // Dữ liệu hiển thị "hành trình 7 ngày" trong khung Đổi trả (dùng cho cảnh 01 và 03)
+    $dtTotal = 7;
+    $dtOk    = !empty($returnCheck['eligible']);
+    $dtLeft  = $dtOk ? max(1, min($dtTotal, (int)$returnCheck['days_left'])) : 0;
+    $dtUsed  = $dtOk ? $dtTotal - $dtLeft : $dtTotal;
+    $dtState = function ($i) use ($dtOk, $dtUsed) {
+        if (!$dtOk) return 'is-off';
+        if ($i <= $dtUsed) return 'is-used';
+        if ($i == $dtUsed + 1) return 'is-now';
+        return 'is-left';
+    };
+    ?>
 
     <!-- Khung kính mờ xanh băng thanh full màn hình đổi trả 7 ngày -->
     <div id="return7DaysModal" class="ice-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="return7DaysTitle" aria-hidden="true">
@@ -1440,6 +3051,12 @@ include 'includes/header.php';
 
                     <div class="ice-scene-hero-split">
                         <div class="ice-3d-showcase ice-stagger">
+                            <!-- Bệ xoay + quầng sáng phía sau đôi giày -->
+                            <div class="ice-orbit-wrap" aria-hidden="true">
+                                <div class="ice-orbit"></div>
+                                <div class="ice-orbit o2"></div>
+                            </div>
+
                             <model-viewer
                                 id="shoeReturnModel3D"
                                 class="ice-shoe-viewer"
@@ -1448,9 +3065,13 @@ include 'includes/header.php';
                                 camera-controls
                                 disable-zoom
                                 auto-rotate
+                                auto-rotate-delay="0"
                                 rotation-per-second="24deg"
                                 camera-orbit="0deg 78deg 108%"
-                                field-of-view="38deg"
+                                camera-target="auto auto auto"
+                                min-camera-orbit="auto auto 92%"
+                                max-camera-orbit="auto auto 150%"
+                                field-of-view="40deg"
                                 shadow-intensity="0"
                                 exposure="1.05"
                                 interaction-prompt="none">
@@ -1458,22 +3079,51 @@ include 'includes/header.php';
                         </div>
 
                         <div class="ice-hero-content">
-                            <div class="ice-hero-word ice-stagger"><span class="ice-hero-seven">7</span> DAYS <span class="ice-hero-care">CARE</span></div>
+                            <div class="ice-hero-word ice-stagger"><span class="ice-hero-seven">7</span> <span class="ice-hero-days">DAYS</span> <span class="ice-care-anchor"><span class="ice-care-tag" aria-hidden="true">
+                                    <svg viewBox="0 0 60 110">
+                                        <!-- dây quấn quanh nét cong dưới của chữ C: nửa sau mờ, nửa trước rõ -->
+                                        <path d="M30 -2 C39 -2 39 26 30 26" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3" opacity=".55"/>
+                                        <path d="M30 -2 C21 -2 21 26 30 26" fill="none" stroke="#334155" stroke-width="2.4" stroke-linecap="round"/>
+                                        <!-- thân tag -->
+                                        <path d="M18 46 H42 L50 56 V100 Q50 106 44 106 H16 Q10 106 10 100 V56 Z" fill="#facc15" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+                                        <circle cx="30" cy="56" r="3.6" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+                                        <!-- dây luồn qua lỗ tag + nút thắt -->
+                                        <path d="M30 26 V56" fill="none" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/>
+                                        <circle cx="30" cy="26" r="2.6" fill="#334155"/>
+                                        <text x="30" y="82" text-anchor="middle" font-size="19" font-weight="900" fill="#0f172a" font-family="Inter, Arial, sans-serif">7D</text>
+                                        <text x="30" y="96" text-anchor="middle" font-size="8.5" font-weight="800" letter-spacing="1" fill="#0f172a" font-family="Inter, Arial, sans-serif">SHOE</text>
+                                    </svg>
+                                </span></span><span class="ice-hero-care">CARE</span></div>
                             <div class="ice-modal-meta ice-stagger">
                                 <div id="return7DaysBadge" class="ice-modal-badge"></div>
                                 <span id="return7DaysPill" class="ice-days-pill d-none"></span>
                             </div>
                             <h5 id="return7DaysTitle" class="ice-modal-title ice-stagger"></h5>
                             <p id="return7DaysDesc" class="ice-modal-desc ice-stagger"></p>
+
+                            <!-- Hành trình 7 ngày: đã qua / hôm nay / còn lại -->
+                            <div class="ice-daytrack ice-stagger">
+                                <div class="ice-daytrack-head">
+                                    <span>Hành trình 7 ngày</span>
+                                    <b><?= $dtOk ? 'Còn ' . $dtLeft . '/7 ngày' : 'Chưa có đơn trong hạn' ?></b>
+                                </div>
+                                <div class="ice-daytrack-dots">
+                                    <?php for ($d = 1; $d <= $dtTotal; $d++): ?>
+                                        <div class="ice-day-dot <?= $dtState($d) ?>">
+                                            <i><?= $d ?></i>
+                                            <span><?= $d == 1 ? 'Nhận' : ($d == $dtTotal ? 'Hạn' : 'Ngày ' . $d) ?></span>
+                                        </div>
+                                    <?php endfor; ?>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Cảnh 1: Lưới 4 thẻ quyền lợi đổi trả + Bản vẽ lưới thước đo form giày dày và sắc nét -->
+                <!-- Cảnh 1: Hành trình 4 mốc quyền lợi nối liền nhau + Bản vẽ lưới thước đo form giày dày và sắc nét -->
                 <div class="ice-scene" data-scene-panel="1">
                     <div class="ice-benefits-blueprint" aria-hidden="true">
                         <svg class="ice-blueprint-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#0284c7" stroke-linecap="round" stroke-linejoin="round">
-                            <!-- Lưới tọa độ lớn toàn khung -->
                             <g stroke-width="0.9" stroke-dasharray="10 8" opacity="0.65">
                                 <line x1="220" y1="110" x2="1700" y2="110"/>
                                 <line x1="220" y1="315" x2="1700" y2="315"/>
@@ -1488,18 +3138,15 @@ include 'includes/header.php';
                                 <line x1="1570" y1="70" x2="1570" y2="990"/>
                             </g>
 
-                            <!-- Thanh thước đo chia vạch chi tiết phía trên & phía dưới -->
                             <line x1="240" y1="145" x2="1640" y2="145" stroke-width="1.6" opacity="0.92"/>
                             <path d="M240 133 L240 157 M380 138 L380 152 M520 135 L520 155 M660 138 L660 152 M800 135 L800 155 M940 138 L940 152 M1080 135 L1080 155 M1220 138 L1220 152 M1360 135 L1360 155 M1500 138 L1500 152 M1640 133 L1640 157" stroke-width="1.4" opacity="0.95"/>
 
                             <line x1="240" y1="915" x2="1640" y2="915" stroke-width="1.6" opacity="0.92"/>
                             <path d="M240 903 L240 927 M380 908 L380 922 M520 905 L520 925 M660 908 L660 922 M800 905 L800 925 M940 908 L940 922 M1080 905 L1080 925 M1220 908 L1220 922 M1360 905 L1360 925 M1500 908 L1500 922 M1640 903 L1640 927" stroke-width="1.4" opacity="0.95"/>
 
-                            <!-- Khung bao đường tâm đo size giày -->
                             <rect x="240" y="295" width="1400" height="475" rx="30" stroke-width="1.4" stroke-dasharray="18 8 3 8" opacity="0.72"/>
                             <line x1="180" y1="535" x2="1700" y2="535" stroke-width="1.2" stroke-dasharray="14 7 2 7" opacity="0.78"/>
 
-                            <!-- Thước đo góc & cung tọa độ bên trái -->
                             <g transform="translate(85, 365)" opacity="0.95">
                                 <path d="M0 320 A160 160 0 0 1 0 0" stroke-width="1.65"/>
                                 <path d="M0 272 A112 112 0 0 1 0 48" stroke-width="1.2" stroke-dasharray="8 6"/>
@@ -1509,7 +3156,6 @@ include 'includes/header.php';
                                 <circle cx="0" cy="160" r="6" stroke-width="1.4"/>
                             </g>
 
-                            <!-- Thước đo góc & cung tọa độ bên phải -->
                             <g transform="translate(1735, 365)" opacity="0.95">
                                 <path d="M95 0 A160 160 0 0 1 95 320" stroke-width="1.65"/>
                                 <path d="M95 48 A112 112 0 0 1 95 272" stroke-width="1.2" stroke-dasharray="8 6"/>
@@ -1519,7 +3165,6 @@ include 'includes/header.php';
                                 <circle cx="95" cy="160" r="6" stroke-width="1.4"/>
                             </g>
 
-                            <!-- Bảng thông số đo kích thước nhỏ góc trên trái & góc dưới phải -->
                             <g transform="translate(95, 175)" opacity="0.92" font-family="monospace" font-size="11" fill="#0284c7" stroke="none">
                                 <rect x="0" y="0" width="132" height="64" rx="6" fill="none" stroke="#0284c7" stroke-width="1.25"/>
                                 <line x1="0" y1="21" x2="132" y2="21" stroke="#0284c7" stroke-width="1"/>
@@ -1544,44 +3189,58 @@ include 'includes/header.php';
                     <h5 class="ice-modal-title ice-stagger">Đổi size hoặc hoàn trả linh hoạt sau khi nhận giày</h5>
                     <div class="ice-cards-grid ice-stagger">
                         <div class="ice-showcase-card">
+                            <span class="ice-step-node" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>
+                            </span>
                             <span class="ice-card-tag">Mốc 01</span>
                             <h6>Trong 7 ngày</h6>
                             <p>Tính từ thời điểm đơn hàng được xác nhận Đã giao.</p>
                         </div>
                         <div class="ice-showcase-card">
+                            <span class="ice-step-node" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>
+                            </span>
                             <span class="ice-card-tag">Mốc 02</span>
                             <h6>Đổi size vừa chân</h6>
                             <p>Hỗ trợ đổi size khi đi chật hoặc rộng theo chính sách shop.</p>
                         </div>
                         <div class="ice-showcase-card">
+                            <span class="ice-step-node" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 15 2 2 4-4"/></svg>
+                            </span>
                             <span class="ice-card-tag">Mốc 03</span>
                             <h6>Hoàn trả minh bạch</h6>
                             <p>Gửi yêu cầu trực tiếp trên đơn hàng và theo dõi duyệt rõ ràng.</p>
                         </div>
                         <div class="ice-showcase-card">
+                            <span class="ice-step-node" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>
+                            </span>
                             <span class="ice-card-tag">Mốc 04</span>
                             <h6>Giữ nguyên vẹn</h6>
                             <p>Sản phẩm còn hộp, tem mác và chưa qua sử dụng ngoài trời.</p>
                         </div>
                     </div>
+                    <div class="ice-benefit-strip ice-stagger">
+                        <span>Đổi size miễn phí</span>
+                        <span>Hoàn tiền minh bạch</span>
+                        <span>Theo dõi duyệt ngay trên đơn</span>
+                    </div>
                 </div>
 
-                <!-- Cảnh 2: Bảng ĐIỀU KIỆN ÁP DỤNG to rộng, chữ to rõ + Bản vẽ vòng cung tâm kiểm tra & mặt cắt đệm -->
+                <!-- Cảnh 2: ĐIỀU KIỆN ÁP DỤNG chia 2 cột Được / Chưa áp dụng + thẻ 3 bước thực hiện + Bản vẽ vòng cung tâm kiểm tra & mặt cắt đệm -->
                 <div class="ice-scene" data-scene-panel="2">
                     <div class="ice-terms-blueprint" aria-hidden="true">
                         <svg class="ice-blueprint-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#0369a1" stroke-linecap="round" stroke-linejoin="round">
-                            <!-- Hệ vòng tròn & đường tâm kiểm tra kỹ thuật lớn ở nền -->
                             <circle cx="960" cy="540" r="390" stroke-width="1" stroke-dasharray="14 9" opacity="0.45"/>
                             <circle cx="960" cy="540" r="275" stroke-width="1.1" opacity="0.52"/>
                             <circle cx="960" cy="540" r="155" stroke-width="0.95" stroke-dasharray="7 6" opacity="0.48"/>
                             <line x1="480" y1="540" x2="1440" y2="540" stroke-width="1" stroke-dasharray="16 8 3 8" opacity="0.55"/>
                             <line x1="960" y1="110" x2="960" y2="970" stroke-width="1" stroke-dasharray="16 8 3 8" opacity="0.55"/>
 
-                            <!-- Đường chéo gióng góc kiểm tra -->
                             <line x1="650" y1="230" x2="1270" y2="850" stroke-width="0.85" stroke-dasharray="8 8" opacity="0.42"/>
                             <line x1="1270" y1="230" x2="650" y2="850" stroke-width="0.85" stroke-dasharray="8 8" opacity="0.42"/>
 
-                            <!-- Sơ đồ biên dạng mặt cắt đệm & gót kiểm tra ở 4 góc -->
                             <g transform="translate(115, 145)" opacity="0.85">
                                 <path d="M10 130 L10 55 C25 20, 75 12, 125 32 L165 65 L165 130 Z" stroke-width="1.45"/>
                                 <path d="M10 102 Q88 86 165 104" stroke-width="1.05" stroke-dasharray="6 4"/>
@@ -1612,21 +3271,46 @@ include 'includes/header.php';
                     <h5 class="ice-modal-title ice-stagger">Kiểm tra nhanh trước khi gửi yêu cầu</h5>
                     <div class="ice-spotlight-row ice-stagger">
                         <div class="ice-checklist-box">
-                            <ul>
-                                <li>• Chỉ áp dụng cho đơn hàng có trạng thái <strong>Đã giao</strong> trong vòng <strong>7 ngày</strong>.</li>
-                                <li>• Đơn đang chờ xác nhận, đã xác nhận, đang giao hoặc đã quá 7 ngày chưa áp dụng đổi trả 7 ngày.</li>
-                                <li>• Khi đơn đủ điều kiện, bấm <strong>Đổi trả ngay</strong> để chuyển tới mục hoàn trả/đổi hàng của đơn đó.</li>
-                            </ul>
+                            <div class="ice-cond-group is-yes">
+                                <div class="ice-cond-head">
+                                    <span class="ice-cond-ico"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+                                    <span>Được áp dụng</span>
+                                </div>
+                                <ul>
+                                    <li>Đơn hàng có trạng thái <strong>Đã giao</strong>.</li>
+                                    <li>Gửi yêu cầu trong vòng <strong>7 ngày</strong> kể từ khi Đã giao.</li>
+                                </ul>
+                            </div>
+                            <div class="ice-cond-group is-no">
+                                <div class="ice-cond-head">
+                                    <span class="ice-cond-ico"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+                                    <span>Chưa áp dụng</span>
+                                </div>
+                                <ul>
+                                    <li>Đơn đang <strong>chờ xác nhận</strong>, <strong>đã xác nhận</strong> hoặc <strong>đang giao</strong>.</li>
+                                    <li>Đơn đã <strong>quá 7 ngày</strong> kể từ khi Đã giao.</li>
+                                </ul>
+                            </div>
                         </div>
                         <div class="ice-float-card">
                             <div class="ice-float-top">
                                 <span class="ice-float-badge">07 DAYS CARE</span>
                                 <span class="small fw-bold text-muted">SHOE SHOP</span>
                             </div>
-                            <div class="mt-3">
+                            <div>
                                 <div class="fw-bold text-dark">Hỗ trợ đổi size &amp; hoàn trả</div>
                                 <div class="small text-muted mt-1">Áp dụng đơn Đã giao trong 7 ngày</div>
                             </div>
+                            <div class="ice-seg-bar" aria-hidden="true">
+                                <?php for ($d = 1; $d <= $dtTotal; $d++): ?>
+                                    <span class="<?= $dtState($d) ?>"></span>
+                                <?php endfor; ?>
+                            </div>
+                            <ol class="ice-steps">
+                                <li><b>1</b><span>Mở mục <strong>Đơn hàng</strong> của bạn</span></li>
+                                <li><b>2</b><span>Chọn đơn đã <strong>Đã giao</strong> còn hạn</span></li>
+                                <li><b>3</b><span>Bấm <strong>Đổi trả ngay</strong> để gửi yêu cầu</span></li>
+                            </ol>
                             <span id="return7DaysCardTag" class="ice-float-price">7 NGÀY</span>
                         </div>
                     </div>
@@ -1774,14 +3458,176 @@ include 'includes/header.php';
         const sceneBtns = Array.from(modal.querySelectorAll('.ice-scene-btn'));
 
         const info = <?= json_encode($returnCheck, JSON_UNESCAPED_UNICODE) ?>;
+        const INITIAL_ORBIT = '0deg 78deg 108%';
+        const INITIAL_TARGET = 'auto auto auto';
+        const INITIAL_YAW_DEG = -8; // góc bắt đầu của đôi giày (số âm: mũi giày lệch trái, số dương: lệch phải)
+
         let activeScene = 0;
         let wheelLock   = false;
         let populated   = false;
         let navigating  = false;
+        let pointerDragging3D = false;
+
+        let savedOrbit = INITIAL_ORBIT;
+        let savedTarget = INITIAL_TARGET;
+        let lastDownTime = 0;
+        let lockUntil = 0;
+        let holdTimer = null;
+        let rotateStartTimer = null;
+
+        function applyPose(orbitStr, targetStr) {
+            if (!model3D) return;
+            try {
+                if (orbitStr) model3D.cameraOrbit = orbitStr;
+                if (targetStr) model3D.cameraTarget = targetStr;
+                if (typeof model3D.jumpCameraToGoal === 'function') {
+                    model3D.jumpCameraToGoal();
+                }
+            } catch (_) {}
+        }
+
+        // Khung 3D cao hơn trước nên lùi camera đúng tỉ lệ đó, giày giữ nguyên kích thước
+        function heroOrbit() {
+            const base = model3D && model3D.parentElement ? model3D.parentElement.clientHeight : 0;
+            const full = model3D ? model3D.clientHeight : 0;
+            const k = base && full ? full / base : 1;
+            return '0deg 78deg ' + (108 * k).toFixed(1) + '%';
+        }
+
+        function resetCameraToHeroPose() {
+            savedOrbit = heroOrbit();
+            savedTarget = INITIAL_TARGET;
+            if (model3D && typeof model3D.resetTurntableRotation === 'function') {
+                model3D.resetTurntableRotation(INITIAL_YAW_DEG * Math.PI / 180);
+            }
+            applyPose(savedOrbit, INITIAL_TARGET);
+        }
 
         function sync3DRotation(isOpenAndHero) {
             if (!model3D) return;
-            model3D.autoRotate = Boolean(isOpenAndHero);
+            const active = Boolean(isOpenAndHero) && !pointerDragging3D;
+            model3D.autoRotateDelay = active ? 0 : 999999;
+            model3D.autoRotate = active;
+            if (active) {
+                model3D.setAttribute('auto-rotate', '');
+                model3D.setAttribute('auto-rotate-delay', '0');
+            } else {
+                model3D.removeAttribute('auto-rotate');
+            }
+        }
+
+        if (model3D) {
+            function captureCameraPose() {
+                try {
+                    if (typeof model3D.getCameraOrbit === 'function') {
+                        const o = model3D.getCameraOrbit();
+                        if (o && Number.isFinite(o.theta) && Number.isFinite(o.phi) && Number.isFinite(o.radius)) {
+                            savedOrbit = `${o.theta}rad ${o.phi}rad ${o.radius}m`;
+                        }
+                    }
+                    if (typeof model3D.getCameraTarget === 'function') {
+                        const t = model3D.getCameraTarget();
+                        if (t && Number.isFinite(t.x) && Number.isFinite(t.y) && Number.isFinite(t.z)) {
+                            savedTarget = `${t.x}m ${t.y}m ${t.z}m`;
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            function engageAntiJumpLock() {
+                lockUntil = performance.now() + 700;
+                applyPose(savedOrbit, savedTarget);
+                if (holdTimer) clearInterval(holdTimer);
+                const start = performance.now();
+                holdTimer = setInterval(function () {
+                    applyPose(savedOrbit, savedTarget);
+                    if (performance.now() - start > 650) {
+                        clearInterval(holdTimer);
+                        holdTimer = null;
+                    }
+                }, 40);
+            }
+
+            model3D.addEventListener('load', function () {
+                resetCameraToHeroPose();
+            });
+
+            model3D.addEventListener('camera-change', function () {
+                if (performance.now() < lockUntil) {
+                    applyPose(savedOrbit, savedTarget);
+                } else if (!pointerDragging3D) {
+                    captureCameraPose();
+                }
+            });
+
+            model3D.addEventListener('pointerdown', function (e) {
+                const now = performance.now();
+                const isDoubleTap = (e.detail >= 2) || (now - lastDownTime < 360);
+                lastDownTime = now;
+
+                if (isDoubleTap) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (typeof e.stopImmediatePropagation === 'function') {
+                        e.stopImmediatePropagation();
+                    }
+                    pointerDragging3D = false;
+                    engageAntiJumpLock();
+                    return;
+                }
+
+                if (performance.now() >= lockUntil) {
+                    captureCameraPose();
+                }
+                pointerDragging3D = true;
+                sync3DRotation(false);
+            }, true);
+
+            ['dblclick', 'click', 'auxclick'].forEach(function (evtName) {
+                model3D.addEventListener(evtName, function (e) {
+                    if (evtName === 'dblclick' || e.detail >= 2) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (typeof e.stopImmediatePropagation === 'function') {
+                            e.stopImmediatePropagation();
+                        }
+                        pointerDragging3D = false;
+                        engageAntiJumpLock();
+                    }
+                }, true);
+            });
+
+            model3D.addEventListener('touchstart', function (e) {
+                const now = performance.now();
+                if (now - lastDownTime < 360) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    pointerDragging3D = false;
+                    engageAntiJumpLock();
+                    return;
+                }
+                lastDownTime = now;
+                if (performance.now() >= lockUntil) {
+                    captureCameraPose();
+                }
+                pointerDragging3D = true;
+                sync3DRotation(false);
+            }, { passive: false, capture: true });
+
+            const release3DDrag = function () {
+                if (!pointerDragging3D) return;
+                pointerDragging3D = false;
+                if (performance.now() >= lockUntil) {
+                    captureCameraPose();
+                }
+                sync3DRotation(modal.classList.contains('is-open') && activeScene === 0);
+            };
+            model3D.addEventListener('pointerup', release3DDrag);
+            model3D.addEventListener('pointercancel', release3DDrag);
+            model3D.addEventListener('pointerleave', release3DDrag);
+            model3D.addEventListener('touchend', release3DDrag, { passive: true });
+            model3D.addEventListener('touchcancel', release3DDrag, { passive: true });
+            window.addEventListener('pointerup', release3DDrag);
         }
 
         function resetTransitionState() {
@@ -1984,10 +3830,81 @@ include 'includes/header.php';
             populated = true;
         }
 
+        const prefersReduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const sceneNames = sceneBtns.map(function (b) {
+            const l = b.querySelector('.ice-scene-btn-label');
+            return l ? l.textContent.trim() : '';
+        });
+        let sweepLayer = null;
+        let sweepTimer = null;
+
+        // Dải sáng quét qua khung theo chiều lăn, mang theo nhãn tên cảnh
+        function playSceneSweep(forward, label) {
+            if (prefersReduceMotion || !card || !card.animate) return;
+            if (sweepLayer) { sweepLayer.remove(); sweepLayer = null; }
+            clearTimeout(sweepTimer);
+
+            const H  = card.offsetHeight;
+            const bh = Math.round(H * 0.46);
+
+            const layer = document.createElement('div');
+            layer.style.cssText = 'position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden;border-radius:inherit';
+
+            const veil = document.createElement('div');
+            veil.style.cssText = 'position:absolute;inset:0;opacity:0;will-change:opacity;'
+                + 'background:linear-gradient(' + (forward ? '0deg' : '180deg') + ',rgba(186,230,253,.65) 0%,rgba(255,255,255,.35) 55%,rgba(186,230,253,0) 100%)';
+
+            const band = document.createElement('div');
+            band.style.cssText = 'position:absolute;left:0;right:0;top:0;height:' + bh + 'px;opacity:0;will-change:transform,opacity;'
+                + 'background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(186,230,253,.28) 38%,rgba(255,255,255,.92) 50%,rgba(186,230,253,.28) 62%,rgba(255,255,255,0) 100%)';
+
+            const line = document.createElement('span');
+            line.style.cssText = 'position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;'
+                + 'background:linear-gradient(90deg,transparent,#38bdf8 20%,#ffffff 50%,#38bdf8 80%,transparent);'
+                + 'box-shadow:0 0 18px 3px rgba(56,189,248,.7)';
+
+            const pill = document.createElement('span');
+            pill.textContent = label || '';
+            pill.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:7px 18px;border-radius:999px;'
+                + 'background:#0d1b34;color:#fff;font-size:.78rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;'
+                + 'white-space:nowrap;box-shadow:0 10px 24px rgba(13,27,52,.28)';
+
+            band.appendChild(line);
+            band.appendChild(pill);
+            layer.appendChild(veil);
+            layer.appendChild(band);
+            card.appendChild(layer);
+            sweepLayer = layer;
+
+            const from = forward ? H : -bh;
+            const to   = forward ? -bh : H;
+
+            veil.animate(
+                [{ opacity: 0 }, { opacity: 1, offset: .45 }, { opacity: 0 }],
+                { duration: 1000, easing: 'ease-in-out', fill: 'both' }
+            );
+            band.animate(
+                [{ transform: 'translate3d(0,' + from + 'px,0)' }, { transform: 'translate3d(0,' + to + 'px,0)' }],
+                { duration: 1000, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'both' }
+            );
+            band.animate(
+                [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }],
+                { duration: 1000, easing: 'linear', fill: 'both' }
+            );
+
+            sweepTimer = setTimeout(function () {
+                if (sweepLayer) { sweepLayer.remove(); sweepLayer = null; }
+            }, 1100);
+        }
+
         function setScene(index) {
             const total = panels.length || 3;
             const next = Math.max(0, Math.min(total - 1, Number(index) || 0));
+            if (next === activeScene) return;
+            const forward = next > activeScene;
             activeScene = next;
+
+            playSceneSweep(forward, sceneNames[next]);
 
             requestAnimationFrame(function () {
                 panels.forEach(function (panel, idx) {
@@ -2008,6 +3925,9 @@ include 'includes/header.php';
                     const pct = total > 1 ? ((next / (total - 1)) * 100) : 0;
                     sceneTabs.style.setProperty('--scroll-progress', pct + '%');
                     sceneTabs.classList.toggle('is-end', next === total - 1);
+                    sceneTabs.classList.remove('is-pulse');
+                    void sceneTabs.offsetWidth;
+                    sceneTabs.classList.add('is-pulse');
                 }
 
                 sync3DRotation(modal.classList.contains('is-open') && next === 0);
@@ -2015,18 +3935,41 @@ include 'includes/header.php';
         }
 
         function openIceModal() {
+            pointerDragging3D = false;
             resetTransitionState();
             renderReturnInfo();
-            setScene(0);
-            document.body.style.overflow = 'hidden';
-            requestAnimationFrame(function () {
-                modal.classList.add('is-open');
-                modal.setAttribute('aria-hidden', 'false');
-                sync3DRotation(activeScene === 0);
+            resetCameraToHeroPose();
+            activeScene = 0;
+            panels.forEach(function (panel, idx) {
+                panel.classList.remove('is-active', 'is-above');
+                if (idx === 0) {
+                    panel.classList.add('is-active');
+                }
             });
+            sceneBtns.forEach(function (b, i) {
+                b.classList.toggle('is-active', i === 0);
+                b.classList.toggle('is-passed', i === 0);
+            });
+            if (sceneTabs) {
+                sceneTabs.style.setProperty('--scroll-progress', '0%');
+                sceneTabs.classList.remove('is-end');
+            }
+            document.body.style.overflow = 'hidden';
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+            sync3DRotation(false);
+            requestAnimationFrame(function () {
+                resetCameraToHeroPose();
+            });
+            // Giữ góc bắt đầu trong lúc khung đang hiện ra, sau đó mới tự xoay
+            clearTimeout(rotateStartTimer);
+            rotateStartTimer = setTimeout(function () {
+                sync3DRotation(modal.classList.contains('is-open') && activeScene === 0);
+            }, 600);
         }
 
         function closeIceModal() {
+            pointerDragging3D = false;
             resetTransitionState();
             sync3DRotation(false);
             modal.classList.remove('is-open');
@@ -2037,6 +3980,7 @@ include 'includes/header.php';
         sync3DRotation(false);
 
         window.addEventListener('pageshow', function () {
+            pointerDragging3D = false;
             resetTransitionState();
             if (modal.classList.contains('is-open')) {
                 document.body.style.overflow = 'hidden';
@@ -2116,16 +4060,175 @@ include 'includes/header.php';
             e.preventDefault();
             if (wheelLock || Math.abs(e.deltaY) < 8) return;
 
+            const target = activeScene + (e.deltaY > 0 ? 1 : -1);
+            if (target < 0 || target > panels.length - 1) return;
+
             wheelLock = true;
-            if (e.deltaY > 0) {
-                setScene(activeScene + 1);
-            } else {
-                setScene(activeScene - 1);
-            }
+            setScene(target);
             setTimeout(function () {
                 wheelLock = false;
-            }, 300);
+            }, 1000);
         }, { passive: false });
+    })();
+</script>
+
+<script>
+    // Hiệu ứng vào khung Đổi trả 7 ngày: tia quét bản vẽ + khóa mục tiêu 4 góc + quầng sáng quanh giày + nội dung lần lượt xuất hiện.
+    // Chỉ dùng transform/opacity (chạy trên GPU) nên không giật lag.
+    (function () {
+        var modal = document.getElementById('return7DaysModal');
+        if (!modal) return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        var card = modal.querySelector('.ice-modal-card');
+        if (!card) return;
+
+        var EASE = 'cubic-bezier(.16,1,.3,1)';
+        var back = null, front = null, timer = null, anims = [], wasOpen = false;
+
+        function stop() {
+            clearTimeout(timer);
+            anims.forEach(function (a) { try { a.cancel(); } catch (_) {} });
+            anims = [];
+            if (back) { back.remove(); back = null; }
+            if (front) { front.remove(); front = null; }
+        }
+
+        function run(el, frames, opt) {
+            if (!el) return;
+            opt.fill = 'backwards';
+            if (!opt.easing) opt.easing = EASE;
+            anims.push(el.animate(frames, opt));
+        }
+
+        function make(parent, css) {
+            var d = document.createElement('div');
+            d.style.cssText = 'position:absolute;opacity:0;pointer-events:none;will-change:transform,opacity;' + css;
+            parent.appendChild(d);
+            return d;
+        }
+
+        function play() {
+            stop();
+            var W = card.offsetWidth, H = card.offsetHeight;
+            var cr = card.getBoundingClientRect();
+
+            back = document.createElement('div');
+            back.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;border-radius:inherit';
+            front = document.createElement('div');
+            front.style.cssText = 'position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden;border-radius:inherit';
+            card.appendChild(back);
+            card.appendChild(front);
+
+            // --- Quầng sáng + vòng quét quanh đôi giày ---
+            var show = card.querySelector('.ice-3d-showcase');
+            var cx = W * 0.3, cy = H * 0.5;
+            if (show) {
+                var sr = show.getBoundingClientRect();
+                cx = sr.left + sr.width / 2 - cr.left;
+                cy = sr.top + sr.height / 2 - cr.top;
+            }
+            var glow = make(back, 'width:560px;height:560px;border-radius:50%;left:' + (cx - 280) + 'px;top:' + (cy - 280) + 'px;'
+                + 'background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(165,243,252,.55) 35%,rgba(125,211,252,0) 70%)');
+            run(glow, [
+                { opacity: 0, transform: 'scale(.3)' },
+                { opacity: 1, transform: 'scale(1)', offset: .4 },
+                { opacity: 0, transform: 'scale(1.15)' }
+            ], { duration: 1800, delay: 120, easing: 'ease-out' });
+
+            var ring1 = make(back, 'width:380px;height:380px;border-radius:50%;border:2px dashed rgba(14,165,233,.6);left:' + (cx - 190) + 'px;top:' + (cy - 190) + 'px');
+            run(ring1, [
+                { opacity: 0, transform: 'scale(.55) rotate(0deg)' },
+                { opacity: .9, transform: 'scale(.9) rotate(70deg)', offset: .3 },
+                { opacity: 0, transform: 'scale(1.35) rotate(200deg)' }
+            ], { duration: 1500, delay: 200 });
+
+            var ring2 = make(back, 'width:300px;height:300px;border-radius:50%;border:1.5px solid rgba(244,114,182,.55);left:' + (cx - 150) + 'px;top:' + (cy - 150) + 'px');
+            run(ring2, [
+                { opacity: .9, transform: 'scale(.4)' },
+                { opacity: 0, transform: 'scale(1.6)' }
+            ], { duration: 1300, delay: 380 });
+
+            // --- Tia quét ngang qua bản vẽ ---
+            var bw = Math.max(180, W * 0.22);
+            var beam = make(front, 'top:-10%;height:120%;left:0;width:' + bw + 'px;'
+                + 'background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(186,230,253,.18) 38%,rgba(255,255,255,.85) 50%,rgba(186,230,253,.18) 62%,rgba(255,255,255,0) 100%)');
+            run(beam, [
+                { opacity: 1, transform: 'translate3d(' + (-bw * 1.2).toFixed(0) + 'px,0,0) skewX(-16deg)' },
+                { opacity: 1, transform: 'translate3d(' + (W + bw * 0.4).toFixed(0) + 'px,0,0) skewX(-16deg)' }
+            ], { duration: 1200, easing: 'cubic-bezier(.65,0,.35,1)' });
+
+            // --- Khóa mục tiêu 4 góc ---
+            [
+                { pos: 'left:26px;top:26px;border-top:3px solid #0ea5e9;border-left:3px solid #0ea5e9;border-top-left-radius:10px', v: [-1, -1] },
+                { pos: 'right:26px;top:26px;border-top:3px solid #0ea5e9;border-right:3px solid #0ea5e9;border-top-right-radius:10px', v: [1, -1] },
+                { pos: 'left:26px;bottom:26px;border-bottom:3px solid #0ea5e9;border-left:3px solid #0ea5e9;border-bottom-left-radius:10px', v: [-1, 1] },
+                { pos: 'right:26px;bottom:26px;border-bottom:3px solid #0ea5e9;border-right:3px solid #0ea5e9;border-bottom-right-radius:10px', v: [1, 1] }
+            ].forEach(function (c, i) {
+                var b = make(front, 'width:38px;height:38px;' + c.pos);
+                run(b, [
+                    { opacity: 0, transform: 'translate3d(' + (c.v[0] * 46) + 'px,' + (c.v[1] * 46) + 'px,0) scale(1.6)' },
+                    { opacity: 1, transform: 'translate3d(0,0,0) scale(1)', offset: .45 },
+                    { opacity: 1, transform: 'translate3d(0,0,0) scale(1)', offset: .75 },
+                    { opacity: 0, transform: 'translate3d(0,0,0) scale(1)' }
+                ], { duration: 1300, delay: 100 + i * 40 });
+            });
+
+            // --- Nội dung có sẵn lần lượt xuất hiện ---
+            function q(sel) { return modal.querySelector(sel); }
+
+            run(q('.ice-blueprint-layer'), [{ opacity: 0 }, { opacity: .42 }], { duration: 1100, easing: 'ease-out' });
+            run(q('.ice-stage-brand'), [
+                { opacity: 0, transform: 'translate3d(0,-12px,0)' },
+                { opacity: 1, transform: 'translate3d(0,0,0)' }
+            ], { duration: 700, delay: 100 });
+            run(q('.ice-3d-showcase'), [
+                { opacity: 0, transform: 'translate3d(-90px,0,0) scale(.9)' },
+                { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }
+            ], { duration: 1100, delay: 150 });
+            run(q('.ice-hero-word'), [
+                { opacity: 0, transform: 'translate3d(-48px,0,0)' },
+                { opacity: 1, transform: 'translate3d(0,0,0)' }
+            ], { duration: 900, delay: 300 });
+            run(q('.ice-hero-content .ice-modal-meta'), [
+                { opacity: 0, transform: 'translate3d(0,16px,0)' },
+                { opacity: 1, transform: 'translate3d(0,0,0)' }
+            ], { duration: 800, delay: 400 });
+            run(q('#return7DaysTitle'), [
+                { opacity: 0, transform: 'translate3d(0,18px,0)' },
+                { opacity: 1, transform: 'translate3d(0,0,0)' }
+            ], { duration: 800, delay: 480 });
+            run(q('.ice-modal-cta-inline'), [
+                { opacity: 0, transform: 'scale(.82)' },
+                { opacity: 1, transform: 'scale(1)' }
+            ], { duration: 800, delay: 650, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+            run(q('#return7DaysDesc'), [
+                { opacity: 0, transform: 'translate3d(0,14px,0)' },
+                { opacity: 1, transform: 'translate3d(0,0,0)' }
+            ], { duration: 800, delay: 560 });
+            run(q('.ice-scene-tabs'), [
+                { opacity: 0, transform: 'translateY(-50%) translateX(36px)' },
+                { opacity: 1, transform: 'translateY(-50%) translateX(0)' }
+            ], { duration: 800, delay: 500 });
+            run(q('.ice-modal-close'), [
+                { opacity: 0, transform: 'scale(.4) rotate(-120deg)' },
+                { opacity: 1, transform: 'scale(1) rotate(0deg)' }
+            ], { duration: 700, delay: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+
+            timer = setTimeout(stop, 2600);
+        }
+
+        new MutationObserver(function () {
+            var open = modal.classList.contains('is-open');
+            if (open && !wasOpen) {
+                wasOpen = true;
+                // đợi 2 khung hình để khung mở xong phần việc nặng rồi mới chạy hiệu ứng
+                requestAnimationFrame(function () { requestAnimationFrame(play); });
+            } else if (!open && wasOpen) {
+                wasOpen = false;
+                stop();
+            }
+        }).observe(modal, { attributes: true, attributeFilter: ['class'] });
     })();
 </script>
 
